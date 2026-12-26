@@ -1,0 +1,5 @@
+#!/bin/bash
+# Arranca la app y la abre en el navegador. ./abrir --movil la abre también a tu WiFi.
+cd "$(dirname "$(readlink -f "$0")")"
+(sleep 1; xdg-open http://localhost:8377 >/dev/null 2>&1) &
+exec python servidor.py "$@"

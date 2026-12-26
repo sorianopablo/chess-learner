@@ -1,0 +1,36 @@
+# Chess Learner
+
+App web para aprender ajedrez: juegas contra un rival de nivel humano ajustable y luego revisas la partida, con cada jugada etiquetada y explicada en español. Todo corre en tu dispositivo, sin servidor.
+
+- Abrir: `./abrir` (con `--movil`, también desde el iPhone en la misma WiFi).
+- Pruebas: `node --test tests/` y `node tests/navegador.mjs <carpeta> [movil|extras]` (usa Chrome).
+
+## Cómo está hecho
+Sin dependencias ni compilación: HTML, CSS y módulos JS.
+
+| Archivo | Qué hace |
+| --- | --- |
+| `js/app.js` | Pantallas: jugar, partidas y revisión |
+| `js/tablero.js` | Tablero |
+| `js/rival.js`, `js/maia-worker.js` | Rival (Maia-3) |
+| `js/motor.js` | Stockfish en paralelo |
+| `js/analisis.js` | Etiquetas y precisión |
+| `js/explica.js` | Frases en español |
+| `js/almacen.js` | Partidas en IndexedDB |
+
+Las etiquetas usan los umbrales publicados por chess.com sobre la curva de probabilidad de Lichess, así que se parecen a las de chess.com pero no son idénticas. «Brillante», «Genial» y «Ocasión perdida» son reglas propias: chess.com no publica las suyas.
+
+## Al cambiar cosas
+- Si cambias algo de `vendor/` o las piezas, sube el número de `CACHE` en `sw.js`.
+- Si cambia el formato de las partidas guardadas, sube `VERSION` en `js/almacen.js` y migra las antiguas.
+
+## Componentes de terceros
+| Qué | Licencia |
+| --- | --- |
+| Stockfish.js 19.0.2 | GPL-3.0 |
+| Maia-3 5M, versión web de GeoffreyPlitt/maia3-web (`31a2af7`) | AGPL-3.0 |
+| chess.js 1.4.0 | BSD-2-Clause |
+| Aperturas de lichess-org/chess-openings | CC0 |
+| Piezas «cburnett», de Colin M. L. Burnett | GPL-2.0 o posterior |
+
+Si algún día se publica, hay que ofrecer también el código.

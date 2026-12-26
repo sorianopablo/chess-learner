@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chess Learner</title>
+<meta name="theme-color" content="#171b21">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icono-180.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header>
+  <strong>Chess Learner</strong>
+  <nav><button data-ir="jugar">Jugar</button><button data-ir="partidas">Partidas</button></nav>
+</header>
+<main>
+  <section id="mesa">
+    <div class="jugador" id="arriba"></div>
+    <div id="fila"><div id="barra" hidden><i></i><span></span></div><div id="tablero" aria-label="Tablero de ajedrez"></div></div>
+    <div class="jugador" id="abajo"></div>
+  </section>
+  <aside id="panel"></aside>
+  <section id="lista" hidden></section>
+</main>
+<div id="aviso" role="status"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
