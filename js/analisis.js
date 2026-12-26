@@ -3,12 +3,16 @@ import { Chess } from '../vendor/chess.js';
 
 export const VALOR = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
+// Doble tic al estilo WhatsApp: el segundo asoma por detrás y solo se le ve el trazo largo.
+const tic = d => `<svg viewBox="0 0 24 24" width="78%" height="78%" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+
+// signo es HTML propio, nunca texto de fuera.
 export const CLASES = {
   brillante:   { nombre: 'Brillante',        signo: '!!', color: '#2bb8a6' },
   genial:      { nombre: 'Genial',           signo: '!',  color: '#5b93d6' },
   mejor:       { nombre: 'La mejor',         signo: '★',  color: '#7fb34a' },
-  excelente:   { nombre: 'Excelente',        signo: '✓✓', color: '#7fb34a' },
-  buena:       { nombre: 'Buena',            signo: '✓',  color: '#93ad7c' },
+  excelente:   { nombre: 'Excelente',        signo: tic('M2 13L6.8 17.8L16 7M12.2 17.2L21.8 7'), color: '#7fb34a' },
+  buena:       { nombre: 'Buena',            signo: tic('M4.5 13L9.5 18L19.5 7'),  color: '#93ad7c' },
   teoria:      { nombre: 'Teoría',           signo: '≡',  color: '#b08d6a' },
   forzada:     { nombre: 'Forzada',          signo: '→',  color: '#8b949e' },
   imprecision: { nombre: 'Imprecisión',      signo: '?!', color: '#e6b93c' },

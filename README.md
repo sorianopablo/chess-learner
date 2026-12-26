@@ -3,7 +3,7 @@
 App web para aprender ajedrez: juegas contra un rival de nivel humano ajustable y luego revisas la partida, con cada jugada etiquetada y explicada en español. Todo corre en tu dispositivo, sin servidor.
 
 - Abrir: `./abrir` (con `--movil`, también desde el iPhone en la misma WiFi).
-- Pruebas: `node --test tests/` y `node tests/navegador.mjs <carpeta> [movil|extras]` (usa Chrome).
+- Pruebas: `node --test tests/` y `node tests/navegador.mjs <carpeta> [movil|extras|ahogado]` (usa Chrome).
 
 ## Cómo está hecho
 Sin dependencias ni compilación: HTML, CSS y módulos JS.

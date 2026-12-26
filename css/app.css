@@ -23,7 +23,7 @@ main { --lado: min(calc(100dvh - 52px - 96px), calc(100vw - 460px), 760px); disp
 .capa, .flechas { position: absolute; inset: 0; pointer-events: none; width: 100%; height: 100%; }
 .pieza, .marca, .sitio { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; }
 .pieza { background: center / 94% no-repeat; transition: transform .16s ease-out; will-change: transform; }
-.pieza.arrastra { transition: none; z-index: 5; scale: 1.1; }
+.pieza.arrastra { transition: none; z-index: 5; }
 .marca.ultima { background: rgb(226 173 82 / .5); } .marca.sel { background: rgb(70 130 90 / .6); }
 .marca.jaque { background: radial-gradient(circle, rgb(230 50 40 / .95), rgb(230 50 40 / 0) 75%); }
 .marca.destino { background: radial-gradient(circle, rgb(20 45 35 / .45) 19%, transparent 21%); } .marca.come { background: radial-gradient(circle, transparent 56%, rgb(20 45 35 / .45) 58%); }
@@ -42,6 +42,7 @@ input[type=range] { width: 100%; accent-color: var(--acento); height: 32px; marg
 .jugadas > span { color: var(--suave); font-size: 14px; padding: 5px 0; }
 .jugadas button { text-align: left; background: none; padding: 4px 8px; min-height: 30px; border-radius: 5px; display: flex; gap: 7px; align-items: center; } .jugadas button.aqui { background: var(--alta); box-shadow: inset 0 0 0 1px var(--suave); }
 .punto { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 800; }
+.punto, .insignia { grid-template: 100% / 100%; justify-items: center; line-height: 1; } .punto svg, .insignia svg { display: block; }
 .progreso { height: 8px; border-radius: 4px; background: var(--alta); overflow: hidden; } .progreso i { display: block; height: 100%; width: 0; background: var(--acento); transition: width .3s; }
 .grafica { width: 100%; height: 76px; display: block; border-radius: 6px; background: #0d1013; cursor: pointer; flex: none; touch-action: manipulation; }
 .notas { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 18px; align-items: center; font-size: 14px; } .notas b { text-align: right; font-variant-numeric: tabular-nums; min-width: 38px; } .notas .total { font-size: 18px; } .notas div { display: flex; gap: 8px; align-items: center; }

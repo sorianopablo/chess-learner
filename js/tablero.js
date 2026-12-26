@@ -61,7 +61,7 @@ export class Tablero {
     if (ultima) { m(ultima.from, 'ultima'); m(ultima.to, 'ultima'); }
     if (jaque) m(jaque, 'jaque');
     if (this.sel) { m(this.sel, 'sel'); for (const d of this.destinos(this.sel)) m(d.to, this.piezas.has(d.to) ? 'destino come' : 'destino'); }
-    if (insignia) { const d = div('sitio', this.encima); this.pon(d, insignia.sq); const b = div('insignia', d); b.textContent = insignia.signo; b.style.background = insignia.color; }
+    if (insignia) { const d = div('sitio', this.encima); this.pon(d, insignia.sq); const b = div('insignia', d); b.innerHTML = insignia.signo; b.style.background = insignia.color; }
   }
   dibujaFlechas(fl) {
     this.svg.innerHTML = fl.map(({ from, to, color }) => {
@@ -84,7 +84,7 @@ export class Tablero {
     if (!a.va && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 5) return;
     a.va = true; a.d.classList.add('arrastra');
     const r = this.el.getBoundingClientRect(), l = r.width / 8;
-    a.d.style.transform = `translate(${e.clientX - r.left - l / 2}px,${e.clientY - r.top - l / 2}px)`;
+    a.d.style.transform = `translate(${e.clientX - r.left - l / 2}px,${e.clientY - r.top - l / 2}px) scale(1.1)`; // la escala va aquí, detrás: como propiedad CSS aparte agrandaría también el desplazamiento
   }
   sube(e) {
     const a = this.arr; if (!a) return;

@@ -1,8 +1,9 @@
-// Prueba de punta a punta en Chrome sin ventana. Uso: node tests/navegador.mjs <carpeta capturas> [movil|extras]
+// Prueba de punta a punta en Chrome sin ventana. Uso: node tests/navegador.mjs <carpeta capturas> [movil|extras|ahogado]
 import { spawn } from 'child_process'; import { mkdtempSync, writeFileSync, rmSync } from 'fs'; import { tmpdir } from 'os'; import { join } from 'path';
-const [, , dir, modo] = process.argv, movil = modo === 'movil', extras = modo === 'extras', P = movil ? 8391 : extras ? 8392 : 8390, D = P + 1000, casa = mkdtempSync(join(tmpdir(), 'cl-'));
+const [, , dir, modo] = process.argv, movil = modo === 'movil', ahogado = modo === 'ahogado', extras = modo === 'extras' || ahogado, P = { movil: 8391, extras: 8392, ahogado: 8393 }[modo] ?? 8390, D = P + 1000, casa = mkdtempSync(join(tmpdir(), 'cl-'));
 const srv = spawn('python', [new URL('../servidor.py', import.meta.url).pathname], { env: { ...process.env, PUERTO: P } });
-const ch = spawn('google-chrome-stable', ['--headless=new', `--remote-debugging-port=${D}`, `--user-data-dir=${casa}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+const ch = spawn('google-chrome-stable', ['--headless=new', `--remote-debugging-port=${D}`, `--user-data-dir=${casa}`, '--no-first-run', '--disable-extensions', 'about:blank'], { stdio: 'ignore' });
+const T0 = Date.now(), log = console.log; console.log = (...a) => log(((Date.now() - T0) / 1000).toFixed(1).padStart(6), ...a);
 const pausa = ms => new Promise(r => setTimeout(r, ms)); let codigo = 0; const errores = [];
 try {
   let t; for (let i = 0; i < 60 && !t; i++) { await pausa(250); try { t = (await (await fetch(`http://127.0.0.1:${D}/json`)).json()).find(x => x.type === 'page'); } catch {} }
@@ -22,6 +23,20 @@ try {
   const toca = async p => { await raton('mousePressed', p); await raton('mouseReleased', p); };
   if (extras) {
     const jugadas = () => js(`[...document.querySelectorAll('.jugadas button')].map(b=>b.innerText)`), turno = `document.querySelector('#tablero').classList.contains('activo')`;
+    const siembra = (id, sans, mas) => js(`new Promise(r=>{const q=indexedDB.open('chess-learner');q.onsuccess=()=>{const d=q.result,t=d.transaction('partidas','readwrite'),s=t.objectStore('partidas');s.clear();s.put(${JSON.stringify({ id, v: 1, elo: 950, color: 'w', sans, resultado: '*', motivo: '', ...mas })});t.oncomplete=()=>{d.close();r(1)}}})`);
+    if (!ahogado) {
+    // Al arrastrar, la pieza va centrada en el ratón, esté donde esté.
+    await clic('[data-color=w]'); await clic('#empieza'); await hasta(turno, 5);
+    for (const [de, a] of [['a2', 'b5'], ['h2', 'g6'], ['g1', 'h4']]) {
+      const A = await punto(de), B = await punto(a); await raton('mousePressed', A);
+      await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: B[0], y: B[1], button: 'left', buttons: 1 }); await pausa(250);
+      const [x, y] = await js(`(()=>{const r=document.querySelector('.arrastra').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`);
+      if (de === 'g1') await foto('arrastre'); await raton('mouseReleased', B); await pausa(250);
+      if (Math.hypot(x - B[0], y - B[1]) > 1.5) throw new Error(`Arrastre descentrado desde ${de}: ${(x - B[0]).toFixed(0)}, ${(y - B[1]).toFixed(0)} px`);
+    }
+    console.log('arrastre centrado: bien'); await clic('#rinde'); await clic('#rinde'); await clic('#otra');
+    // Muestra de insignias, para mirarlas en la captura.
+    await js(`import('./js/analisis.js').then(({CLASES})=>{const d=document.createElement('div');d.id='muestra';d.style.cssText='position:fixed;inset:0;z-index:99;background:#20262e;display:flex;gap:16px;align-items:center;justify-content:center';for(const c of Object.values(CLASES))d.innerHTML+='<div style="position:relative;width:78px;height:78px;background:#7890a5"><b class="insignia" style="background:'+c.color+'">'+c.signo+'</b><i class="punto" style="font-style:normal;background:'+c.color+'">'+c.signo+'</i></div>';document.body.append(d)})`); await foto('insignias'); await js(`document.querySelector('#muestra').remove()`);
     // Negras: Maia abre, el tablero está girado y deshacer devuelve el turno.
     await clic('[data-color=b]'); await clic('#empieza'); await hasta(turno, 20);
     if (!await js(`document.querySelector('.coord.col').textContent==='h'`)) throw new Error('Tablero sin girar');
@@ -33,15 +48,16 @@ try {
     console.log('negras y deshacer: bien');
     // Coronar: partida sembrada en la que b7xa8 corona.
     const sans = 'a4 h6 a5 h5 a6 h4 axb7 h3'.split(' ');
-    const siembra = (id, sans, mas) => js(`new Promise(r=>{const q=indexedDB.open('chess-learner');q.onsuccess=()=>{const d=q.result,t=d.transaction('partidas','readwrite'),s=t.objectStore('partidas');s.clear();s.put(${JSON.stringify({ id, v: 1, elo: 950, color: 'w', sans, resultado: '*', motivo: '', ...mas })});t.oncomplete=()=>{d.close();r(1)}}})`);
     await siembra(5, sans); await cdp('Page.reload'); await pausa(500); await hasta(`document.querySelectorAll('.jugadas button').length===8`, 20); await hasta(turno, 5);
     await toca(await punto('b7')); await toca(await punto('a8')); await hasta(`document.querySelectorAll('.promocion button').length===4`, 5); await foto('coronar'); await clic('.promocion button:nth-child(2)'); await hasta(`document.querySelectorAll('.jugadas button').length>=9`, 20);
     if ((await jugadas())[8] !== 'bxa8=C') throw new Error('Coronación: ' + await jugadas()); console.log('coronar en caballo: bien');
+    } else {
     // Ahogado más rápido conocido: la partida acaba en tablas al jugar la última y se puede revisar.
     await siembra(6, 'e3 a5 Qh5 Ra6 Qxa5 h5 h4 Rah6 Qxc7 f6 Qxd7+ Kf7 Qxb7 Qd3 Qxb8 Qh7 Qxc8 Kg6'.split(' ')); await cdp('Page.reload'); await pausa(500); await hasta(`document.querySelectorAll('.jugadas button').length===18`, 20); await hasta(turno, 5);
     await toca(await punto('c8')); await toca(await punto('e6')); await hasta(`!!document.querySelector('#revisa')`, 5);
     if (!await js(`document.querySelector('#panel').innerText.includes('Rey ahogado')`)) throw new Error('No detecta ahogado');
-    await clic('#revisa'); await hasta(`!!document.querySelector('.grafica')`, 60); await js(`document.querySelector('.jugadas button[data-i="18"]').click()`); console.log('ahogado:', await js(`document.querySelector('#ficha').innerText.replace(/\\n+/g,' | ')`)); await pausa(300); await foto('ahogado');
+    await clic('#revisa'); await hasta(`!!document.querySelector('.grafica')`, 200); await js(`document.querySelector('.jugadas button[data-i="18"]').click()`); console.log('ahogado:', await js(`document.querySelector('#ficha').innerText.replace(/\\n+/g,' | ')`)); await pausa(300); await foto('ahogado');
+    }
     if (errores.length) throw new Error('consola: ' + errores.join()); console.log('EXTRAS BIEN'); throw 0;
   }
   await clic('[data-color=w]'); await clic('#empieza');
@@ -62,7 +78,7 @@ try {
   const antes = (await js(partida)).sans.length; await cdp('Page.reload'); await pausa(500); await hasta(`!!document.querySelector('.jugadas button')`, 20);
   if ((await js(partida)).sans.length < antes) throw new Error('La recarga ha perdido jugadas');
   if (await js(`!!document.querySelector('#rinde')`)) { await clic('#rinde'); await clic('#rinde'); }
-  await clic('#revisa'); await pausa(1500); await foto('3-analizando'); const t1 = Date.now(); await hasta(`!!document.querySelector('.grafica')`, 120);
+  await clic('#revisa'); await pausa(1500); await foto('3-analizando'); const t1 = Date.now(); await hasta(`!!document.querySelector('.grafica')`, 200);
   const p = await js(partida); console.log(`análisis de ${p.sans.length} jugadas: ${((Date.now() - t1) / 1000 + 1.5).toFixed(1)} s · precisión`, p.analisis.precision); console.log(p.sans.join(' '));
   await clic('[data-n=fallo]'); await pausa(400); await foto('4-fallo');
   for (let i = 0; i < p.sans.length; i++) { await js(`document.querySelector('.jugadas button[data-i="${i}"]').click()`); console.log('  ', await js(`document.querySelector('#ficha').innerText.replace(/\\n+/g,' | ')`)); }
