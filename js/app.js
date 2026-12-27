@@ -5,6 +5,7 @@ import * as rival from './rival.js';
 import * as bd from './almacen.js';
 import { CLASES, MALAS, clasifica, precision, ganar, claveLibro, jugar, material } from './analisis.js';
 import { explica, sanEs } from './explica.js';
+import { NIVELES, MINIMO, nivelDe, redondea, estima } from './nivel.js';
 
 const $ = s => document.querySelector(s), panel = $('#panel');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -40,39 +41,38 @@ function jugadores(abajo, piensa, ms = []) {
 }
 
 // ---------- Jugar ----------
-const NIVELES = [[700, 'Estoy empezando'], [1000, 'Juego de vez en cuando'], [1400, 'Juego a menudo'], [1800, 'Juego en un club']];
 function preguntaNivel() {
   let v = miElo ?? elige.elo;
   pantalla('jugar'); P = null; g = new Chess(); tab.pinta({ fen: g.fen(), vista: 'w' }); jugadores('w');
-  panel.innerHTML = `<h1>¿Cuál es tu nivel?</h1><p class="suave">Sirve para decirte qué rivales te van bien. Si no lo sabes, elige lo que más se te parezca: podrás cambiarlo cuando quieras.</p>
-    <div class="niveles">${NIVELES.map(([n, t]) => `<button data-nivel="${n}">${t}</button>`).join('')}</div>
+  panel.innerHTML = `<h1>¿Cuál es tu nivel?</h1><p class="suave">Tu rival empezará en ese nivel. Si no lo sabes, elige a ojo: podrás cambiarlo, y cuando lleves ${MINIMO} partidas lo calculará la app.</p>
+    <div class="niveles">${NIVELES.map((n, i) => `<button data-nivel="${n.tipico}">${n.nombre}<small>${NIVELES[i + 1] ? `${n.desde} a ${NIVELES[i + 1].desde - 50}` : `${n.desde} o más`}</small></button>`).join('')}</div>
     <div><div class="elo"><label for="mielo">Tu Elo</label><output></output></div><input id="mielo" type="range" min="600" max="2200" step="50"></div>
     <button class="principal" id="guardanivel">Guardar</button>
     <p class="suave">Es el Elo de Lichess, que suele salir algo más alto que el de chess.com. Se guarda solo en este dispositivo.</p>`;
-  const pinta = () => { panel.querySelector('output').textContent = $('#mielo').value = v; panel.querySelectorAll('[data-nivel]').forEach(b => b.classList.toggle('si', +b.dataset.nivel === v)); };
+  const pinta = () => { panel.querySelector('output').textContent = $('#mielo').value = v; panel.querySelectorAll('[data-nivel]').forEach(b => b.classList.toggle('si', +b.dataset.nivel === nivelDe(v).tipico)); };
   pinta(); $('#mielo').oninput = e => { v = +e.target.value; pinta(); };
   panel.querySelectorAll('[data-nivel]').forEach(b => b.onclick = () => { v = +b.dataset.nivel; pinta(); });
-  $('#guardanivel').onclick = () => {
-    if (v !== miElo && (miElo !== null || !elige.guardado)) elige.elo = v; // quien ya jugaba conserva el rival que tenía elegido
-    miElo = v; bd.ajuste('miElo', v).catch(() => {}); nueva();
-  };
+  $('#guardanivel').onclick = () => { miElo = v; bd.ajuste('miElo', v).catch(() => {}); nueva(); };
 }
-function nueva() {
+async function nueva() {
   if (miElo === null) return preguntaNivel();
+  const t = ++turno, ps = await bd.todas().catch(() => []); if (t !== turno) return;
+  const yo = estima(ps, miElo); elige.elo = redondea(yo.elo); // siempre se propone un rival de tu nivel
   pantalla('jugar'); P = null; g = new Chess(); rival.arranca();
   tab.pinta({ fen: g.fen(), vista: 'w' }); jugadores('w');
   panel.innerHTML = `<h1>Nueva partida</h1>
     <div><div class="elo"><label for="elo">Nivel del rival</label><output>${elige.elo}</output></div>
-    <input id="elo" type="range" min="600" max="2200" step="50" value="${elige.elo}"><p class="suave" id="nivel"></p><p class="suave minivel">Tu nivel: ${miElo} <button id="cambianivel">Cambiar</button></p></div>
+    <input id="elo" type="range" min="600" max="2200" step="50" value="${elige.elo}"><p class="suave" id="nivel"></p><p class="suave minivel">Tu nivel: <b>${yo.elo} · ${nivelDe(yo.elo).nombre}</b>${yo.calculado ? '' : ' <button id="cambianivel">Cambiar</button>'}</p>
+    <p class="suave">${yo.calculado ? `Calculado con tus últimas ${yo.n} partidas.` : `Cuando lleves ${MINIMO} partidas lo calculará la app. Van ${yo.n}.`} No cuentan las partidas en las que deshaces jugadas.</p></div>
     <div><p class="suave" style="margin-bottom:6px">Juegas con</p><div class="botones elige">${[['w', 'Blancas'], ['azar', 'Al azar'], ['b', 'Negras']].map(([v, t]) => `<button data-color="${v}" class="${v === elige.color ? 'si' : ''}">${t}</button>`).join('')}</div></div>
     <button class="principal" id="empieza">Empezar partida</button>
     <p class="suave">Tu rival es Maia, una red entrenada con partidas de personas: comete los fallos típicos de cada nivel. El Elo es el de Lichess, que suele salir algo más alto que el de chess.com.</p>`;
-  const pinta = () => { const d = elige.elo - miElo; panel.querySelector('output').textContent = elige.elo; $('#nivel').textContent = d < -200 ? 'Más flojo que tú' : d <= 150 ? 'Más o menos tu nivel' : d <= 400 ? 'Un reto' : 'Muy por encima de ti'; };
-  $('#cambianivel').onclick = preguntaNivel;
+  const pinta = () => { const d = elige.elo - redondea(yo.elo); panel.querySelector('output').textContent = elige.elo; $('#nivel').textContent = nivelDe(elige.elo).nombre + ' · ' + (d < -200 ? 'Más flojo que tú' : d <= 150 ? 'Más o menos tu nivel' : d <= 400 ? 'Un reto' : 'Muy por encima de ti'); };
+  if (!yo.calculado) $('#cambianivel').onclick = preguntaNivel;
   pinta(); $('#elo').oninput = e => { elige.elo = +e.target.value; pinta(); jugadores('w'); };
   panel.querySelectorAll('[data-color]').forEach(b => b.onclick = () => { elige.color = b.dataset.color; panel.querySelectorAll('[data-color]').forEach(x => x.classList.toggle('si', x === b)); });
   $('#empieza').onclick = async () => {
-    elige.guardado = true; bd.ajuste('elige', { ...elige }).catch(() => {});
+    bd.ajuste('elige', { ...elige }).catch(() => {});
     P = { id: Date.now(), v: 1, elo: elige.elo, color: elige.color === 'azar' ? (Math.random() < .5 ? 'w' : 'b') : elige.color, sans: [], resultado: '*', motivo: '' };
     sigue();
   };
@@ -91,7 +91,7 @@ function pintaJuego(piensa = false) {
   panel.querySelectorAll('.jugadas button').forEach(b => b.onclick = () => mira(+b.dataset.i));
   mira(ojo ?? h.length - 1);
   if (fin) { $('#revisa').onclick = () => revisa(P); $('#otra').onclick = nueva; if (!h.length) $('#revisa').disabled = true; return; }
-  $('#deshaz').onclick = () => { turno++; if (g.turn() === P.color) g.undo(); g.undo(); P.sans = g.history(); if (P.sans.length) guarda(); else bd.borra(P.id); pintaJuego(); leToca(); };
+  $('#deshaz').onclick = () => { turno++; if (g.turn() === P.color) g.undo(); g.undo(); P.sans = g.history(); P.deshechas = P.sans.length ? (P.deshechas ?? 0) + 1 : 0; if (P.sans.length) guarda(); else bd.borra(P.id); pintaJuego(); leToca(); };
   $('#rinde').onclick = e => { if (e.target.dataset.seguro) return acaba(otro(P.color), 'Te has rendido'); e.target.dataset.seguro = 1; e.target.textContent = '¿Seguro?'; setTimeout(() => { if (e.target.isConnected) { delete e.target.dataset.seguro; e.target.textContent = 'Rendirse'; } }, 3000); };
 }
 function mira(i) { // enseña la posición tras la jugada i sin tocar la partida; en la última se vuelve a jugar
@@ -250,5 +250,5 @@ tab.el.addEventListener('click', () => { if (vista === 'jugar' && ojo !== null) 
 addEventListener('keydown', e => { if (e.target.matches('input')) return; const n = { ArrowLeft: '-1', ArrowRight: '1', Home: 'ini', End: 'fin' }[e.key]; if (n && !(vista === 'revision' && n === 'fin')) { e.preventDefault(); navega(n); } });
 
 try { libro = await (await fetch(new URL('../vendor/aperturas.json', import.meta.url))).json(); } catch (e) { console.error('Sin libro de aperturas', e); }
-try { const e = await bd.ajuste('elige'); if (e) elige = { ...elige, ...e, guardado: true }; miElo = await bd.ajuste('miElo') ?? null; await retoma(); } catch (e) { console.error(e); nueva(); avisa('Este navegador no deja guardar partidas.'); }
+try { const e = await bd.ajuste('elige'); if (e) elige = { ...elige, ...e }; miElo = await bd.ajuste('miElo') ?? null; await retoma(); } catch (e) { console.error(e); nueva(); avisa('Este navegador no deja guardar partidas.'); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

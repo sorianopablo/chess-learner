@@ -1,6 +1,6 @@
 // Sin conexión: lo de vendor/ y las piezas sale de la caché; el resto se pide a la red y, si no hay, de la caché.
 const CACHE = 'chess-learner-2';
-const BASE = ['./', 'acerca/', 'LICENSE.txt', 'vendor/chess.LICENSE.txt', 'vendor/stockfish/Copying.txt', 'vendor/maia/LICENSE.txt', 'vendor/maia/NOTICE.txt', 'img/piezas/LICENCIA.txt', 'css/app.css', 'manifest.webmanifest', 'js/app.js', 'js/tablero.js', 'js/motor.js', 'js/rival.js', 'js/maia-worker.js', 'js/almacen.js', 'js/analisis.js', 'js/explica.js',
+const BASE = ['./', 'acerca/', 'LICENSE.txt', 'vendor/chess.LICENSE.txt', 'vendor/stockfish/Copying.txt', 'vendor/maia/LICENSE.txt', 'vendor/maia/NOTICE.txt', 'img/piezas/LICENCIA.txt', 'css/app.css', 'manifest.webmanifest', 'js/app.js', 'js/tablero.js', 'js/motor.js', 'js/rival.js', 'js/maia-worker.js', 'js/almacen.js', 'js/analisis.js', 'js/explica.js', 'js/nivel.js',
   'vendor/chess.js', 'vendor/aperturas.json', 'vendor/stockfish/stockfish-19-lite-single.js', 'vendor/stockfish/stockfish-19-lite-single.wasm', 'vendor/maia/maia3.js', 'vendor/maia/maia3-5m.int8.bin',
   'img/icono.svg', ...['w', 'b'].flatMap(c => [...'KQRBNP'].map(p => `img/piezas/${c}${p}.svg`))];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE)).then(() => skipWaiting())));

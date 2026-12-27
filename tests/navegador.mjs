@@ -1,7 +1,7 @@
-// Prueba de punta a punta en Chrome sin ventana. Uso: node tests/navegador.mjs <carpeta capturas> [movil|extras|ahogado|acerca|repaso]
+// Prueba de punta a punta en Chrome sin ventana. Uso: node tests/navegador.mjs <carpeta capturas> [movil|extras|ahogado|acerca|repaso|nivel]
 // Con CARPETA=dist prueba el paquete; con WEB=https://… prueba la web publicada (sin la parte sin conexión).
 import { spawn } from 'child_process'; import { mkdtempSync, writeFileSync, rmSync } from 'fs'; import { tmpdir } from 'os'; import { join } from 'path';
-const [, , dir, modo] = process.argv, movil = modo === 'movil' || modo === 'acerca' || modo === 'repaso', WEB = process.env.WEB, ahogado = modo === 'ahogado', extras = modo === 'extras' || ahogado, P = { movil: 8391, extras: 8392, ahogado: 8393, acerca: 8394, repaso: 8395 }[modo] ?? 8390, D = P + 1000, casa = mkdtempSync(join(tmpdir(), 'cl-'));
+const [, , dir, modo] = process.argv, movil = modo === 'movil' || modo === 'acerca' || modo === 'repaso', WEB = process.env.WEB, ahogado = modo === 'ahogado', extras = modo === 'extras' || ahogado, P = { movil: 8391, extras: 8392, ahogado: 8393, acerca: 8394, repaso: 8395, nivel: 8396 }[modo] ?? 8390, D = P + 1000, casa = mkdtempSync(join(tmpdir(), 'cl-'));
 const srv = spawn('python', [new URL('../servidor.py', import.meta.url).pathname], { env: { ...process.env, PUERTO: P } });
 const ch = spawn('google-chrome-stable', ['--headless=new', `--remote-debugging-port=${D}`, `--user-data-dir=${casa}`, '--no-first-run', '--disable-extensions', 'about:blank'], { stdio: 'ignore' });
 const T0 = Date.now(), log = console.log; console.log = (...a) => log(((Date.now() - T0) / 1000).toFixed(1).padStart(6), ...a);
@@ -20,8 +20,8 @@ try {
   if (movil) await cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
   await cdp('Page.navigate', { url: WEB ?? `http://localhost:${P}/` }); await hasta(`!!document.querySelector('#guardanivel')`, 20); await pausa(400); await foto('0-nivel');
   // Primera vez: pregunta el nivel, y el rival empieza en ese mismo nivel.
-  await clic('[data-nivel="1400"]'); await clic('#guardanivel'); await hasta(`!!document.querySelector('#empieza')`, 5);
-  if (!await js(`document.querySelector('#elo').value==='1400'&&document.querySelector('#nivel').innerText==='Más o menos tu nivel'`)) throw new Error('El nivel no se aplica');
+  await clic('[data-nivel="1200"]'); await clic('#guardanivel'); await hasta(`!!document.querySelector('#empieza')`, 5);
+  if (!await js(`document.querySelector('#elo').value==='1200'&&document.querySelector('#nivel').innerText==='Intermedio · Más o menos tu nivel'`)) throw new Error('El nivel no se aplica');
   await pausa(200); await foto('1-inicio');
   const punto = sq => js(`(()=>{const r=document.querySelector('#tablero').getBoundingClientRect();const g=document.querySelector('.coord.col').textContent==='h',x=${'abcdefgh'.indexOf(sq[0])},y=${8 - +sq[1]};return [r.left+r.width/8*((g?7-x:x)+.5),r.top+r.height/8*((g?7-y:y)+.5)]})()`);
   const raton = async (type, [x, y]) => cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
@@ -73,11 +73,42 @@ try {
     const guardada = await js(`new Promise(r=>{const q=indexedDB.open('chess-learner');q.onsuccess=()=>{const d=q.result,s=d.transaction('partidas').objectStore('partidas').get(7);s.onsuccess=()=>{d.close();r(s.result.sans)}}})`); igual(guardada.slice(0, 11), [...sans, 'd4'], 'partida intacta');
     console.log('material y repaso: bien');
     await clic('#rinde'); await clic('#rinde'); await clic('[data-n="-1"]'); await clic('#revisa'); await hasta(`!!document.querySelector('.grafica')`, 200); await foto('revision'); await navQuieto(guardada.length); igual((await mat())[0][0], 3, 'material en la revisión');
-    // Quien ya usaba la app: se le pregunta el nivel una vez y conserva su rival.
-    await cdp('Page.reload'); await pausa(500); await hasta(`!!document.querySelector('#guardanivel')`, 20); await clic('[data-nivel="1800"]'); await clic('#guardanivel'); igual(await js(`document.querySelector('#elo').value`), '1100', 'rival conservado'); igual(await txt('#nivel'), 'Más flojo que tú', 'texto según tu nivel');
-    await cdp('Page.reload'); await pausa(500); await hasta(`!!document.querySelector('#empieza')`, 20); await clic('#cambianivel'); await clic('[data-nivel="700"]'); await clic('#guardanivel'); igual([await js(`document.querySelector('#elo').value`), await txt('#nivel')], ['700', 'Más o menos tu nivel'], 'cambio de nivel');
+    // Quien ya usaba la app: se le pregunta el nivel una vez y el rival propuesto es de ese nivel.
+    const nivel = async () => [await js(`document.querySelector('#elo').value`), await txt('#nivel')];
+    await cdp('Page.reload'); await pausa(500); await hasta(`!!document.querySelector('#guardanivel')`, 20); await clic('[data-nivel="2000"]'); await clic('#guardanivel'); await hasta(`!!document.querySelector('#empieza')`, 5); igual(await nivel(), ['2000', 'Experto · Más o menos tu nivel'], 'rival de tu nivel');
+    await cdp('Page.reload'); await pausa(500); await hasta(`!!document.querySelector('#empieza')`, 20); await clic('#cambianivel'); await clic('[data-nivel="800"]'); await clic('#guardanivel'); await hasta(`!!document.querySelector('#empieza')`, 5); igual(await nivel(), ['800', 'Principiante · Más o menos tu nivel'], 'cambio de nivel');
     if (await js(`document.documentElement.scrollWidth>innerWidth`)) throw new Error('Se sale de ancho');
     if (errores.length) throw new Error('consola: ' + errores.join()); console.log('REPASO BIEN'); throw 0;
+  }
+  if (modo === 'nivel') {
+    const igual = (a, b, q) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${q}: ${JSON.stringify(a)} en vez de ${JSON.stringify(b)}`); };
+    const activo = `document.querySelector('#tablero').classList.contains('activo')`, elo = () => js(`document.querySelector('#elo').value`), dice = () => js(`document.querySelector('#panel').innerText`);
+    // Dibujos con el botón derecho.
+    const der = async (type, sq, b = 2) => { const [x, y] = await punto(sq); await cdp('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'right', buttons: b, clickCount: 1 }); };
+    const traza = async (a, b) => { await der('mousePressed', a); await der('mouseMoved', b); await der('mouseReleased', b, 0); };
+    const hay = () => js(`[document.querySelectorAll('.flechas g').length,document.querySelectorAll('.marca.roja').length]`);
+    await clic('[data-color=w]'); await clic('#empieza'); await hasta(activo, 5);
+    await js(`addEventListener('contextmenu',e=>window.menu=e.defaultPrevented)`);
+    await der('mousePressed', 'g1'); await der('mouseMoved', 'f3'); igual(await hay(), [1, 0], 'la flecha se ve mientras arrastras'); await der('mouseReleased', 'f3', 0);
+    await traza('d1', 'h5'); await traza('e5', 'e5'); await traza('f7', 'f7'); igual(await hay(), [2, 2], 'dos flechas y dos casillas'); igual(await js('window.menu'), true, 'sin menú del navegador'); await foto('dibujos');
+    igual(await js(`(()=>{const l=document.querySelector('.flechas line');return ['x1','x2','y1','y2'].map(k=>Math.round(l.getAttribute(k)*10)/10)})()`), [6.4, 5.7, 7.3, 5.8], 'flecha g1-f3 en su sitio');
+    await traza('d1', 'h5'); await traza('e5', 'e5'); igual(await hay(), [1, 1], 'repetir quita');
+    await toca(await punto('a5')); igual(await hay(), [0, 0], 'el clic izquierdo borra');
+    // El derecho a mitad de un arrastre lo cancela; y dibujar no mueve piezas.
+    const E2 = await punto('e2'), E4 = await punto('e4'); await raton('mousePressed', E2); await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: E4[0], y: E4[1], button: 'left', buttons: 1 }); await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: E4[0], y: E4[1], button: 'right', buttons: 3, clickCount: 1 }); await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: E4[0], y: E4[1], button: 'right', buttons: 1, clickCount: 1 }); await raton('mouseReleased', E4); await pausa(100);
+    igual(await js(`document.querySelectorAll('.jugadas button').length`), 0, 'arrastre cancelado');
+    await traza('e2', 'e4'); igual(await js(`document.querySelectorAll('.jugadas button').length`), 0, 'dibujar no mueve'); await toca(E2); await toca(E4); await hasta(`document.querySelectorAll('.jugadas button').length===2`, 20); igual(await hay(), [0, 0], 'mover borra');
+    await clic('[data-n="-1"]'); await traza('e7', 'e5'); await traza('d4', 'd4'); igual(await hay(), [1, 1], 'también al repasar'); await foto('dibujos-repaso'); await clic('[data-n=fin]'); igual(await hay(), [0, 0], 'cambiar de posición borra');
+    await clic('#deshaz'); await pausa(200); console.log('dibujos: bien');
+    // Nivel: 9 partidas no bastan (ni cuentan las de jugadas deshechas); con la décima se calcula y manda sobre el dicho.
+    const siembra = (n, mas = {}, desde = 1) => js(`new Promise(r=>{const q=indexedDB.open('chess-learner');q.onsuccess=()=>{const d=q.result,t=d.transaction('partidas','readwrite'),s=t.objectStore('partidas');for(let i=0;i<${n};i++)s.put({id:${desde}+i,v:1,elo:1200,color:'w',sans:['e4','e5'],resultado:'1-0',motivo:'Jaque mate',...${JSON.stringify(mas)}});t.oncomplete=()=>{d.close();r(1)}}})`);
+    const recarga = async () => { await cdp('Page.reload'); await pausa(500); await hasta(`!!document.querySelector('#empieza')`, 20); };
+    await siembra(9); await siembra(5, { deshechas: 1 }, 100); await recarga(); igual(await elo(), '1200', 'aún el dicho'); if (!(await dice()).includes('Van 9.')) throw new Error('Cuenta mal: ' + await dice());
+    await siembra(1, {}, 50); await recarga(); const e = +await elo(); if (e < 1500 || e > 1700) throw new Error('Nivel calculado raro: ' + e);
+    if (!(await dice()).includes('Calculado con tus últimas 10 partidas') || await js(`!!document.querySelector('#cambianivel')`)) throw new Error('No dice que está calculado: ' + await dice());
+    await foto('calculado'); await js(`(()=>{const x=document.querySelector('#elo');x.value=700;x.dispatchEvent(new Event('input'))})()`); igual(await js(`document.querySelector('#nivel').innerText`), 'Principiante · Más flojo que tú', 'rival a mano');
+    await clic('[data-ir=partidas]'); await hasta(`!!document.querySelector('.partida')`, 5); await clic('[data-ir=jugar]'); await hasta(`!!document.querySelector('#empieza')`, 5); igual(+await elo(), e, 'vuelve a proponer tu nivel');
+    if (errores.length) throw new Error('consola: ' + errores.join()); console.log('NIVEL BIEN', e); throw 0;
   }
   if (extras) {
     const jugadas = () => js(`[...document.querySelectorAll('.jugadas button')].map(b=>b.innerText)`), turno = `document.querySelector('#tablero').classList.contains('activo')`;
