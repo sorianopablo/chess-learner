@@ -1,9 +1,9 @@
 """Sirve la app en local. Con --movil la abre también a tu WiFi."""
 import http.server, os, socket, socketserver, sys
-os.chdir(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.environ.get('CARPETA', '.')))
 movil, puerto = '--movil' in sys.argv, int(os.environ.get('PUERTO', 8377))
 class H(http.server.SimpleHTTPRequestHandler):
-    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.js': 'text/javascript', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json'}
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.js': 'text/javascript', '.txt': 'text/plain; charset=utf-8', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json'}
     def end_headers(self): self.send_header('Cache-Control', 'no-cache'); super().end_headers()
     def send_head(self):
         if '/.' in self.path: return self.send_error(404)

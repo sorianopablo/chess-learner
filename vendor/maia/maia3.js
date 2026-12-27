@@ -1,3 +1,6 @@
+// Modified for Chess Learner on 2026-12-26: type annotations removed from src/maia3.ts
+// of https://github.com/GeoffreyPlitt/maia3-web (31a2af7). AGPL-3.0; see NOTICE.txt.
+//
 // Maia-3 (5M) inference in plain TypeScript, with no runtime dependencies.
 //
 // A port of the network in https://github.com/CSSLab/maia3 (AGPL-3.0), which

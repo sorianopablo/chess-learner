@@ -3,7 +3,7 @@
 App web para aprender ajedrez: juegas contra un rival de nivel humano ajustable y luego revisas la partida, con cada jugada etiquetada y explicada en español. Todo corre en tu dispositivo, sin servidor.
 
 - Abrir: `./abrir` (con `--movil`, también desde el iPhone en la misma WiFi).
-- Pruebas: `node --test tests/` y `node tests/navegador.mjs <carpeta> [movil|extras|ahogado]` (usa Chrome).
+- Pruebas: `node --test tests/analisis.test.mjs` y `node tests/navegador.mjs <carpeta> [movil|extras|ahogado|acerca]` (usa Chrome).
 
 ## Cómo está hecho
 Sin dependencias ni compilación: HTML, CSS y módulos JS.
@@ -20,6 +20,9 @@ Sin dependencias ni compilación: HTML, CSS y módulos JS.
 
 Las etiquetas usan los umbrales publicados por chess.com sobre la curva de probabilidad de Lichess, así que se parecen a las de chess.com pero no son idénticas. «Brillante», «Genial» y «Ocasión perdida» son reglas propias: chess.com no publica las suyas.
 
+## Publicar
+`herramientas/empaqueta.sh` deja en `dist/` solo lo que necesita la web. Es lo que se sube a Cloudflare Pages.
+
 ## Al cambiar cosas
 - Si cambias algo de `vendor/` o las piezas, sube el número de `CACHE` en `sw.js`.
 - Si cambia el formato de las partidas guardadas, sube `VERSION` en `js/almacen.js` y migra las antiguas.
@@ -33,4 +36,7 @@ Las etiquetas usan los umbrales publicados por chess.com sobre la curva de proba
 | Aperturas de lichess-org/chess-openings | CC0 |
 | Piezas «cburnett», de Colin M. L. Burnett | GPL-2.0 o posterior |
 
-Si algún día se publica, hay que ofrecer también el código.
+Los avisos completos están en la pantalla [Acerca de](acerca/index.html) y junto a cada componente.
+
+## Licencia
+Copyright © 2026 sorianopablo. [AGPL-3.0](LICENSE.txt), sin garantía. Si publicas una versión modificada, ofrece también su código.

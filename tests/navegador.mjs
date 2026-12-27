@@ -1,6 +1,7 @@
-// Prueba de punta a punta en Chrome sin ventana. Uso: node tests/navegador.mjs <carpeta capturas> [movil|extras|ahogado]
+// Prueba de punta a punta en Chrome sin ventana. Uso: node tests/navegador.mjs <carpeta capturas> [movil|extras|ahogado|acerca]
+// Con CARPETA=dist prueba el paquete; con WEB=https://… prueba la web publicada (sin la parte sin conexión).
 import { spawn } from 'child_process'; import { mkdtempSync, writeFileSync, rmSync } from 'fs'; import { tmpdir } from 'os'; import { join } from 'path';
-const [, , dir, modo] = process.argv, movil = modo === 'movil', ahogado = modo === 'ahogado', extras = modo === 'extras' || ahogado, P = { movil: 8391, extras: 8392, ahogado: 8393 }[modo] ?? 8390, D = P + 1000, casa = mkdtempSync(join(tmpdir(), 'cl-'));
+const [, , dir, modo] = process.argv, movil = modo === 'movil' || modo === 'acerca', WEB = process.env.WEB, ahogado = modo === 'ahogado', extras = modo === 'extras' || ahogado, P = { movil: 8391, extras: 8392, ahogado: 8393, acerca: 8394 }[modo] ?? 8390, D = P + 1000, casa = mkdtempSync(join(tmpdir(), 'cl-'));
 const srv = spawn('python', [new URL('../servidor.py', import.meta.url).pathname], { env: { ...process.env, PUERTO: P } });
 const ch = spawn('google-chrome-stable', ['--headless=new', `--remote-debugging-port=${D}`, `--user-data-dir=${casa}`, '--no-first-run', '--disable-extensions', 'about:blank'], { stdio: 'ignore' });
 const T0 = Date.now(), log = console.log; console.log = (...a) => log(((Date.now() - T0) / 1000).toFixed(1).padStart(6), ...a);
@@ -17,10 +18,21 @@ try {
   await cdp('Runtime.enable'); await cdp('Page.enable');
   await cdp('Emulation.setDeviceMetricsOverride', movil ? { width: 390, height: 844, deviceScaleFactor: 2, mobile: true } : { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
   if (movil) await cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
-  await cdp('Page.navigate', { url: `http://localhost:${P}/` }); await hasta(`!!document.querySelector('#empieza')`, 20); await pausa(400); await foto('1-inicio');
+  await cdp('Page.navigate', { url: WEB ?? `http://localhost:${P}/` }); await hasta(`!!document.querySelector('#empieza')`, 20); await pausa(400); await foto('1-inicio');
   const punto = sq => js(`(()=>{const r=document.querySelector('#tablero').getBoundingClientRect();const g=document.querySelector('.coord.col').textContent==='h',x=${'abcdefgh'.indexOf(sq[0])},y=${8 - +sq[1]};return [r.left+r.width/8*((g?7-x:x)+.5),r.top+r.height/8*((g?7-y:y)+.5)]})()`);
   const raton = async (type, [x, y]) => cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
   const toca = async p => { await raton('mousePressed', p); await raton('mouseReleased', p); };
+  if (modo === 'acerca') {
+    // Cada enlace propio responde, y la pantalla y las licencias abren también sin conexión.
+    const abre = async () => { await clic('nav a[href="acerca/"]'); await hasta(`document.readyState==='complete'&&!!document.querySelector('.texto dl')`, 10); };
+    await js(`navigator.serviceWorker.ready.then(()=>1)`); await abre(); await foto('acerca');
+    const propios = await js(`[...document.querySelectorAll('.texto a')].map(a=>a.href).filter(h=>h.startsWith(location.origin))`); if (propios.length < 6) throw new Error('Faltan licencias: ' + propios);
+    const mira = async () => { for (const u of propios) { const [ok, tipo, n] = await js(`fetch('${u}').then(async r=>[r.ok,r.headers.get('content-type'),(await r.text()).length])`); if (!ok || !tipo.startsWith('text/plain') || n < 200) throw new Error(`${u}: ${ok} ${tipo} ${n}`); } };
+    await mira(); if (await js(`document.documentElement.scrollWidth>innerWidth`)) throw new Error('Se sale de ancho');
+    await clic('nav a'); await hasta(`!!document.querySelector('#empieza')`, 20);
+    if (!WEB) { srv.kill(); await pausa(300); await abre(); await mira(); await clic('nav a'); await hasta(`!!document.querySelector('#empieza')`, 20); }
+    if (errores.length) throw new Error('Errores en consola:\n' + errores.join('\n')); console.log('ACERCA BIEN', propios.length, 'licencias'); throw 0;
+  }
   if (extras) {
     const jugadas = () => js(`[...document.querySelectorAll('.jugadas button')].map(b=>b.innerText)`), turno = `document.querySelector('#tablero').classList.contains('activo')`;
     const siembra = (id, sans, mas) => js(`new Promise(r=>{const q=indexedDB.open('chess-learner');q.onsuccess=()=>{const d=q.result,t=d.transaction('partidas','readwrite'),s=t.objectStore('partidas');s.clear();s.put(${JSON.stringify({ id, v: 1, elo: 950, color: 'w', sans, resultado: '*', motivo: '', ...mas })});t.oncomplete=()=>{d.close();r(1)}}})`);
@@ -86,6 +98,6 @@ try {
   await clic('[data-ir=partidas]'); await hasta(`!!document.querySelector('.partida')`, 5); await foto('6-partidas');
   if (await js(`document.documentElement.scrollWidth > innerWidth`)) throw new Error('La página se sale por los lados');
   // Sin servidor: tiene que abrir igual y Maia responder.
-  await js(`navigator.serviceWorker.ready.then(()=>1)`); srv.kill(); await pausa(300); await cdp('Page.reload'); await hasta(`!!document.querySelector('#empieza')`, 20); await clic('[data-color=b]'); await clic('#empieza'); await hasta(`!!document.querySelector('.jugadas button')`, 20); console.log('sin conexión: abre y Maia juega');
+  await js(`navigator.serviceWorker.ready.then(()=>1)`); if (!WEB) srv.kill(); await pausa(300); await cdp('Page.reload'); await hasta(`!!document.querySelector('#empieza')`, 20); await clic('[data-color=b]'); await clic('#empieza'); await hasta(`!!document.querySelector('.jugadas button')`, 20); console.log(WEB ? 'recarga y Maia juega' : 'sin conexión: abre y Maia juega');
   if (errores.length) throw new Error('Errores en consola:\n' + errores.join('\n')); console.log('TODO BIEN');
 } catch (e) { if (e !== 0) codigo = 1, console.error('FALLO', e.message, errores); } finally { srv.kill(); ch.kill(); await pausa(500); try { rmSync(casa, { recursive: true, force: true }); } catch {} process.exit(codigo); }

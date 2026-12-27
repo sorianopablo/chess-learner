@@ -1,0 +1,4 @@
+Piezas "cburnett"
+Autor: Colin M. L. Burnett (https://en.wikipedia.org/wiki/User:Cburnett)
+Licencia: GPL-2.0 o posterior. Aquí se usan bajo la versión 3; texto en vendor/stockfish/Copying.txt
+Origen: https://github.com/lichess-org/lila/tree/master/public/piece/cburnett

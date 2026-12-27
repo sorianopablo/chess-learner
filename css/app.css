@@ -9,6 +9,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--acento); ou
 button.principal { background: var(--acento); color: #221a0b; font-weight: 650; } button.principal:hover { background: #edbd68; }
 header { display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 16px; max-width: 1180px; margin: auto; }
 nav button { background: none; color: var(--suave); min-height: 40px; } nav button.aqui { color: var(--texto); background: var(--capa); }
+nav { display: flex; gap: 2px; align-items: center; } nav a { color: var(--suave); text-decoration: none; display: flex; align-items: center; padding: 8px 14px; min-height: 40px; border-radius: 8px; white-space: nowrap; } nav a:hover { background: var(--capa); }
+a { color: var(--acento); } a:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.texto { max-width: 680px; margin: 12px auto 40px; padding: 0 16px; display: grid; gap: 12px; line-height: 1.55; } .texto h2 { font-size: 18px; margin-top: 16px; } .texto dl { margin: 0; display: grid; gap: 4px; } .texto dt { font-weight: 650; margin-top: 10px; } .texto dd { margin: 0; color: var(--suave); }
+.boton { display: inline-block; background: var(--acento); color: #221a0b; font-weight: 650; text-decoration: none; border-radius: 8px; padding: 10px 14px; }
 main { --lado: min(calc(100dvh - 52px - 96px), calc(100vw - 460px), 760px); display: grid; grid-template-columns: auto minmax(320px, 400px); gap: 24px; justify-content: center; align-items: start; padding: 0 16px 16px; }
 #fila { display: flex; gap: 8px; }
 #tablero { width: var(--lado); height: var(--lado); }
@@ -55,6 +59,7 @@ summary { cursor: pointer; color: var(--suave); font-size: 14px; padding: 6px 0;
 #aviso { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); translate: -50% 0; background: var(--texto); color: #171b21; border-radius: 8px; padding: 10px 16px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: calc(100vw - 32px); } #aviso.ve { opacity: 1; }
 
 @media (max-width: 820px) {
+  nav button, nav a { padding: 8px 9px; font-size: 15px; } header { padding: 0 8px 0 14px; }
   main { --lado: 100vw; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0 0 16px; }
   #tablero { border-radius: 0; flex: 1; width: auto; height: auto; aspect-ratio: 1; min-width: 0; } #fila { gap: 0; } #barra { width: 14px; border-radius: 0; border-width: 0; } #barra span { display: none; }
   .jugador { height: 36px; padding: 0 14px; } #panel { margin: 0 10px; max-height: none; padding: 14px; } #lista { padding: 0 10px; }
