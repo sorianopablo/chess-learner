@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { spawn } from 'child_process'; import { fileURLToPath } from 'url'; import { readFileSync } from 'fs';
 import { Chess } from '../vendor/chess.js';
-import { leeInfo, ganar, clasifica, precision } from '../js/analisis.js';
+import { leeInfo, ganar, clasifica, precision, material } from '../js/analisis.js';
 import { explica, sanEs } from '../js/explica.js';
 import { analyse, Maia3, parseWeights } from '../vendor/maia/maia3.js';
 const ruta = r => fileURLToPath(new URL('../' + r, import.meta.url));
@@ -47,4 +47,11 @@ test('Maia: a 600 cae en el mate pastor mucho más que a 2200', () => {
   const g = new Chess(), f = [g.fen()]; for (const s of ['e4', 'e5', 'Qh5', 'Nc6', 'Bc4']) { g.move(s); f.push(g.fen()); }
   const p = e => analyse(red, f, g.moves({ verbose: true }).map(m => m.lan), e, e).moves.find(m => m.move === 'g8f6').p;
   assert.ok(p(600) > 3 * p(2200));
+});
+
+test('material: comidas de cada color y ventaja, contando al paso y coronación', () => {
+  const de = s => { const g = new Chess(); s.split(' ').forEach(x => g.move(x)); return material(g.history({ verbose: true })); };
+  assert.deepEqual(de('e4 e5'), { comidas: { w: [], b: [] }, dif: 0 });
+  assert.deepEqual(de('e4 a6 e5 d5 exd6'), { comidas: { w: ['p'], b: [] }, dif: 1 });
+  assert.deepEqual(de('a4 h6 a5 h5 a6 h4 axb7 h3 bxa8=Q hxg2'), { comidas: { w: ['p', 'r'], b: ['p'] }, dif: 13 });
 });

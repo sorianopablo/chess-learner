@@ -1,5 +1,5 @@
 // Tablero 2D: tocar-tocar o arrastrar, flechas, resaltados e insignia de calidad.
-const PIEZA = (c, t) => new URL(`../img/piezas/${c}${t.toUpperCase()}.svg`, import.meta.url).href;
+export const PIEZA = (c, t) => new URL(`../img/piezas/${c}${t.toUpperCase()}.svg`, import.meta.url).href;
 const lee = fen => {
   const r = {};
   fen.split(' ')[0].split('/').forEach((f, i) => { let c = 0; for (const x of f) { if (x > '0' && x < '9') c += +x; else { const b = x === x.toUpperCase(); r['abcdefgh'[c++] + (8 - i)] = (b ? 'w' : 'b') + x.toLowerCase(); } } });

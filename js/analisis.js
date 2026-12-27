@@ -37,6 +37,16 @@ export function ganar(e) {
   return 1 / (1 + Math.exp(-0.00368208 * Math.max(-1000, Math.min(1000, e.cp))));
 }
 
+// Piezas que ha comido cada color y ventaja de las blancas en puntos (una coronación cuenta como pieza ganada).
+export function material(jugadas) {
+  const comidas = { w: [], b: [] }; let dif = 0;
+  for (const { color, captured, promotion } of jugadas) {
+    if (captured) comidas[color].push(captured);
+    dif += (color === 'w' ? 1 : -1) * ((captured ? VALOR[captured] : 0) + (promotion ? VALOR[promotion] - VALOR.p : 0));
+  }
+  for (const l of Object.values(comidas)) l.sort((a, b) => 'pnbrq'.indexOf(a) - 'pnbrq'.indexOf(b));
+  return { comidas, dif };
+}
 export const claveLibro = fen => fen.split(' ').slice(0, 4).join(' ');
 
 export function balance(fen, color) {

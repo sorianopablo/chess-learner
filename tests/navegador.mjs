@@ -1,7 +1,7 @@
-// Prueba de punta a punta en Chrome sin ventana. Uso: node tests/navegador.mjs <carpeta capturas> [movil|extras|ahogado|acerca]
+// Prueba de punta a punta en Chrome sin ventana. Uso: node tests/navegador.mjs <carpeta capturas> [movil|extras|ahogado|acerca|repaso]
 // Con CARPETA=dist prueba el paquete; con WEB=https://… prueba la web publicada (sin la parte sin conexión).
 import { spawn } from 'child_process'; import { mkdtempSync, writeFileSync, rmSync } from 'fs'; import { tmpdir } from 'os'; import { join } from 'path';
-const [, , dir, modo] = process.argv, movil = modo === 'movil' || modo === 'acerca', WEB = process.env.WEB, ahogado = modo === 'ahogado', extras = modo === 'extras' || ahogado, P = { movil: 8391, extras: 8392, ahogado: 8393, acerca: 8394 }[modo] ?? 8390, D = P + 1000, casa = mkdtempSync(join(tmpdir(), 'cl-'));
+const [, , dir, modo] = process.argv, movil = modo === 'movil' || modo === 'acerca' || modo === 'repaso', WEB = process.env.WEB, ahogado = modo === 'ahogado', extras = modo === 'extras' || ahogado, P = { movil: 8391, extras: 8392, ahogado: 8393, acerca: 8394, repaso: 8395 }[modo] ?? 8390, D = P + 1000, casa = mkdtempSync(join(tmpdir(), 'cl-'));
 const srv = spawn('python', [new URL('../servidor.py', import.meta.url).pathname], { env: { ...process.env, PUERTO: P } });
 const ch = spawn('google-chrome-stable', ['--headless=new', `--remote-debugging-port=${D}`, `--user-data-dir=${casa}`, '--no-first-run', '--disable-extensions', 'about:blank'], { stdio: 'ignore' });
 const T0 = Date.now(), log = console.log; console.log = (...a) => log(((Date.now() - T0) / 1000).toFixed(1).padStart(6), ...a);
@@ -18,7 +18,11 @@ try {
   await cdp('Runtime.enable'); await cdp('Page.enable');
   await cdp('Emulation.setDeviceMetricsOverride', movil ? { width: 390, height: 844, deviceScaleFactor: 2, mobile: true } : { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
   if (movil) await cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
-  await cdp('Page.navigate', { url: WEB ?? `http://localhost:${P}/` }); await hasta(`!!document.querySelector('#empieza')`, 20); await pausa(400); await foto('1-inicio');
+  await cdp('Page.navigate', { url: WEB ?? `http://localhost:${P}/` }); await hasta(`!!document.querySelector('#guardanivel')`, 20); await pausa(400); await foto('0-nivel');
+  // Primera vez: pregunta el nivel, y el rival empieza en ese mismo nivel.
+  await clic('[data-nivel="1400"]'); await clic('#guardanivel'); await hasta(`!!document.querySelector('#empieza')`, 5);
+  if (!await js(`document.querySelector('#elo').value==='1400'&&document.querySelector('#nivel').innerText==='Más o menos tu nivel'`)) throw new Error('El nivel no se aplica');
+  await pausa(200); await foto('1-inicio');
   const punto = sq => js(`(()=>{const r=document.querySelector('#tablero').getBoundingClientRect();const g=document.querySelector('.coord.col').textContent==='h',x=${'abcdefgh'.indexOf(sq[0])},y=${8 - +sq[1]};return [r.left+r.width/8*((g?7-x:x)+.5),r.top+r.height/8*((g?7-y:y)+.5)]})()`);
   const raton = async (type, [x, y]) => cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
   const toca = async p => { await raton('mousePressed', p); await raton('mouseReleased', p); };
@@ -32,6 +36,48 @@ try {
     await clic('nav a'); await hasta(`!!document.querySelector('#empieza')`, 20);
     if (!WEB) { srv.kill(); await pausa(300); await abre(); await mira(); await clic('nav a'); await hasta(`!!document.querySelector('#empieza')`, 20); }
     if (errores.length) throw new Error('Errores en consola:\n' + errores.join('\n')); console.log('ACERCA BIEN', propios.length, 'licencias'); throw 0;
+  }
+  const sitioNav = `Math.round(document.querySelector('[data-n="1"]').getBoundingClientRect().top)`;
+  // Recorre la revisión con ▶ y comprueba que el botón no se mueve ni un píxel, con la página arriba, a medias y abajo del todo.
+  const navQuieto = async n => {
+    for (const s of ['0', '150', '1e6']) {
+      await clic('[data-n=ini]'); await js(`(scrollTo(0,${s}),document.querySelector('#panel').scrollTop=${s})`); await pausa(100); const y = await js(sitioNav), ys = [], altos = new Set();
+      for (let i = 0; i < n; i++) { await clic('[data-n="1"]'); await pausa(30); ys.push(await js(sitioNav)); altos.add(await js(`document.querySelector('#ficha').offsetHeight`)); }
+      if (s === '0' && altos.size < 2) throw new Error('La prueba no vale: la explicación no cambia de tamaño');
+      // Abajo del todo la página puede crecer, pero el botón no puede moverse.
+      if (ys.some(x => x !== y)) throw new Error(`Los botones se mueven (scroll ${s}): ${y} → ${ys}`);
+    }
+    if (await js(`document.querySelector('.nav').getBoundingClientRect().bottom > document.querySelector('#ficha').getBoundingClientRect().top && innerWidth < 820`)) throw new Error('Los botones no están encima de la explicación');
+    console.log('botones de la revisión quietos: bien');
+  };
+  if (modo === 'repaso') {
+    const txt = s => js(`document.querySelector('${s}')?.innerText.trim()`), h1 = () => txt('#panel h1'), activo = `document.querySelector('#tablero').classList.contains('activo')`;
+    const igual = (a, b, q) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${q}: ${JSON.stringify(a)} en vez de ${JSON.stringify(b)}`); };
+    const mat = () => js(`['#abajo','#arriba'].map(s=>[document.querySelectorAll(s+' .comidas i').length,document.querySelector(s+' .material b')?.innerText??''])`);
+    // Datos de una versión anterior: partida a medias y rival elegido, sin nivel propio. Material: blancas comen peón, caballo y dama (13), negras dos peones y alfil (5).
+    const sans = 'e4 d5 exd5 Qxd5 Nc3 Qxg2 Bxg2 Nc6 Bxc6+ bxc6'.split(' ');
+    await js(`new Promise(r=>{const q=indexedDB.open('chess-learner');q.onsuccess=()=>{const d=q.result,t=d.transaction(['partidas','ajustes'],'readwrite');t.objectStore('partidas').put(${JSON.stringify({ id: 7, v: 1, elo: 950, color: 'w', sans, resultado: '*', motivo: '' })});const a=t.objectStore('ajustes');a.clear();a.put({elo:1100,color:'w'},'elige');t.oncomplete=()=>{d.close();r(1)}}})`);
+    await cdp('Page.reload'); await pausa(500); await hasta(`document.querySelectorAll('.jugadas button').length===10`, 20); await hasta(activo, 5);
+    igual(await h1(), 'Te toca', 'título'); igual(await mat(), [[3, '+8'], [3, '']], 'material'); await pausa(300); await foto('material');
+    // Caso extremo: todas las piezas comidas y Maia pensando caben en la fila sin salirse.
+    if (!await js(`(()=>{const f=document.querySelector('#abajo'),h=f.innerHTML;f.innerHTML='<b>Maia</b> <small>2200 Elo</small><small class="piensa">pensando…</small><span class="material"><span class="comidas">'+[...'ppppppppnnbbrrq'].map((x,i,l)=>'<i class="'+(i&&l[i-1]!==x?'otra':'')+'"></i>').join('')+'</span><b>+39</b></span>';const m=f.querySelector('.material').getBoundingClientRect(),ok=f.scrollWidth<=f.clientWidth&&m.right<=innerWidth&&f.querySelector('.piensa').getBoundingClientRect().right<=m.left;f.innerHTML=h;return ok})()`)) throw new Error('Las piezas comidas no caben');
+    const y = await js(sitioNav);
+    await clic('[data-n="-1"]'); await clic('[data-n="-1"]'); igual(await h1(), 'Repasando: 4… Cc6', 'repaso'); igual(await js(activo), false, 'tablero parado'); igual(await mat(), [[2, '+8'], [2, '']], 'material al repasar'); await pausa(300); await foto('repaso');
+    igual(await js(`document.querySelector('#deshaz').disabled`), true, 'deshacer parado');
+    await clic('[data-n=ini]'); igual(await h1(), 'Repasando: posición inicial', 'inicio'); igual(await mat(), [[0, ''], [0, '']], 'material al inicio'); igual(await js(sitioNav), y, 'sitio de los botones');
+    for (let i = 0; i < 10; i++) await clic('[data-n="1"]'); igual(await h1(), 'Te toca', 'vuelta con ▶'); igual(await js(activo), true, 'tablero vivo');
+    await clic('.jugadas button[data-i="2"]'); igual(await h1(), 'Repasando: 2. exd5', 'tocar jugada'); await toca(await punto('e4')); await pausa(100); igual(await h1(), 'Te toca', 'vuelta tocando el tablero');
+    // Repasar mientras Maia piensa: su jugada entra, pero no te saca de donde estabas.
+    await toca(await punto('d2')); await toca(await punto('d4')); await pausa(100); await clic('[data-n=ini]'); await clic('[data-n="1"]'); await hasta(`document.querySelectorAll('.jugadas button').length===12`, 20); igual(await h1(), 'Repasando: 1. e4', 'sigue repasando');
+    await clic('[data-n=fin]'); igual(await h1(), 'Te toca', 'vuelta con ▶|'); igual(await js(activo), true, 'tablero vivo tras Maia');
+    const guardada = await js(`new Promise(r=>{const q=indexedDB.open('chess-learner');q.onsuccess=()=>{const d=q.result,s=d.transaction('partidas').objectStore('partidas').get(7);s.onsuccess=()=>{d.close();r(s.result.sans)}}})`); igual(guardada.slice(0, 11), [...sans, 'd4'], 'partida intacta');
+    console.log('material y repaso: bien');
+    await clic('#rinde'); await clic('#rinde'); await clic('[data-n="-1"]'); await clic('#revisa'); await hasta(`!!document.querySelector('.grafica')`, 200); await foto('revision'); await navQuieto(guardada.length); igual((await mat())[0][0], 3, 'material en la revisión');
+    // Quien ya usaba la app: se le pregunta el nivel una vez y conserva su rival.
+    await cdp('Page.reload'); await pausa(500); await hasta(`!!document.querySelector('#guardanivel')`, 20); await clic('[data-nivel="1800"]'); await clic('#guardanivel'); igual(await js(`document.querySelector('#elo').value`), '1100', 'rival conservado'); igual(await txt('#nivel'), 'Más flojo que tú', 'texto según tu nivel');
+    await cdp('Page.reload'); await pausa(500); await hasta(`!!document.querySelector('#empieza')`, 20); await clic('#cambianivel'); await clic('[data-nivel="700"]'); await clic('#guardanivel'); igual([await js(`document.querySelector('#elo').value`), await txt('#nivel')], ['700', 'Más o menos tu nivel'], 'cambio de nivel');
+    if (await js(`document.documentElement.scrollWidth>innerWidth`)) throw new Error('Se sale de ancho');
+    if (errores.length) throw new Error('consola: ' + errores.join()); console.log('REPASO BIEN'); throw 0;
   }
   if (extras) {
     const jugadas = () => js(`[...document.querySelectorAll('.jugadas button')].map(b=>b.innerText)`), turno = `document.querySelector('#tablero').classList.contains('activo')`;
@@ -87,12 +133,13 @@ try {
   }
   console.log(`${hechas} jugadas propias en ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   // Recargar a mitad no pierde la partida.
-  const antes = (await js(partida)).sans.length; await cdp('Page.reload'); await pausa(500); await hasta(`!!document.querySelector('.jugadas button')`, 20);
+  const antes = (await js(partida)).sans.length;
+  if (!await js(`!!document.querySelector('#revisa')`)) { await cdp('Page.reload'); await pausa(500); await hasta(`!!document.querySelector('.jugadas button')`, 20); } // si Maia ya ha dado mate, no hay partida a medias que recargar
   if ((await js(partida)).sans.length < antes) throw new Error('La recarga ha perdido jugadas');
   if (await js(`!!document.querySelector('#rinde')`)) { await clic('#rinde'); await clic('#rinde'); }
   await clic('#revisa'); await pausa(1500); await foto('3-analizando'); const t1 = Date.now(); await hasta(`!!document.querySelector('.grafica')`, 200);
   const p = await js(partida); console.log(`análisis de ${p.sans.length} jugadas: ${((Date.now() - t1) / 1000 + 1.5).toFixed(1)} s · precisión`, p.analisis.precision); console.log(p.sans.join(' '));
-  await clic('[data-n=fallo]'); await pausa(400); await foto('4-fallo');
+  await navQuieto(p.sans.length); await clic('[data-n=fallo]'); await pausa(400); await foto('4-fallo');
   for (let i = 0; i < p.sans.length; i++) { await js(`document.querySelector('.jugadas button[data-i="${i}"]').click()`); console.log('  ', await js(`document.querySelector('#ficha').innerText.replace(/\\n+/g,' | ')`)); }
   await clic('[data-n=ini]'); await clic('[data-n=fallo]'); await clic('#castigo'); await clic('[data-n="1"]'); await pausa(300); await foto('5-linea'); await clic('#vuelve');
   await clic('[data-ir=partidas]'); await hasta(`!!document.querySelector('.partida')`, 5); await foto('6-partidas');
