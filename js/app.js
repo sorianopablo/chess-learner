@@ -14,7 +14,10 @@ const punto = c => `<i class="punto" style="background:${CLASES[c].color};font-s
 
 let P = null;            // partida abierta: { id, elo, color, sans, resultado, motivo, analisis }
 let g = new Chess();     // su posición
-let vista = 'jugar', turno = 0, elige = { elo: 950, color: 'azar' }, libro = {};
+let vista = 'jugar', turno = 0, elige = { elo: 1000, color: 'azar' }, libro = {};
+let miElo = null;        // nivel de quien juega en este dispositivo; null = aún no lo ha dicho
+let ojo = null;          // jugada que se está repasando a mitad de partida (-1 = inicio); null = posición actual
+let pensando = false;
 let rev = null;          // revisión abierta: { ms, cl, evals, i, linea }
 const tab = new Tablero($('#tablero'), { destinos: sq => g.moves({ square: sq, verbose: true }), alMover: mueveHumano });
 
@@ -36,15 +39,34 @@ function nueva() {
   tab.pinta({ fen: g.fen(), vista: 'w' }); jugadores('w');
   panel.innerHTML = `<h1>Nueva partida</h1>
     <div><div class="elo"><label for="elo">Nivel del rival</label><output>${elige.elo}</output></div>
-    <input id="elo" type="range" min="600" max="2200" step="50" value="${elige.elo}"><p class="suave" id="nivel"></p></div>
+    <input id="elo" type="range" min="600" max="2200" step="50" value="${elige.elo}"><p class="suave" id="nivel"></p><p class="suave minivel">Tu nivel: ${miElo} <button id="cambianivel">Cambiar</button></p></div>
+const NIVELES = [[700, 'Estoy empezando'], [1000, 'Juego de vez en cuando'], [1400, 'Juego a menudo'], [1800, 'Juego en un club']];
+function preguntaNivel() {
+  let v = miElo ?? elige.elo;
+  pantalla('jugar'); P = null; g = new Chess(); tab.pinta({ fen: g.fen(), vista: 'w' }); jugadores('w');
+  panel.innerHTML = `<h1>¿Cuál es tu nivel?</h1><p class="suave">Sirve para decirte qué rivales te van bien. Si no lo sabes, elige lo que más se te parezca: podrás cambiarlo cuando quieras.</p>
+    <div class="niveles">${NIVELES.map(([n, t]) => `<button data-nivel="${n}">${t}</button>`).join('')}</div>
+    <div><div class="elo"><label for="mielo">Tu Elo</label><output></output></div><input id="mielo" type="range" min="600" max="2200" step="50"></div>
+    <button class="principal" id="guardanivel">Guardar</button>
+    <p class="suave">Es el Elo de Lichess, que suele salir algo más alto que el de chess.com. Se guarda solo en este dispositivo.</p>`;
+  const pinta = () => { panel.querySelector('output').textContent = $('#mielo').value = v; panel.querySelectorAll('[data-nivel]').forEach(b => b.classList.toggle('si', +b.dataset.nivel === v)); };
+  pinta(); $('#mielo').oninput = e => { v = +e.target.value; pinta(); };
+  panel.querySelectorAll('[data-nivel]').forEach(b => b.onclick = () => { v = +b.dataset.nivel; pinta(); });
+  $('#guardanivel').onclick = () => {
+    if (v !== miElo && (miElo !== null || !elige.guardado)) elige.elo = v; // quien ya jugaba conserva el rival que tenía elegido
+    miElo = v; bd.ajuste('miElo', v).catch(() => {}); nueva();
+  };
+}
     <div><p class="suave" style="margin-bottom:6px">Juegas con</p><div class="botones elige">${[['w', 'Blancas'], ['azar', 'Al azar'], ['b', 'Negras']].map(([v, t]) => `<button data-color="${v}" class="${v === elige.color ? 'si' : ''}">${t}</button>`).join('')}</div></div>
+  if (miElo === null) return preguntaNivel();
     <button class="principal" id="empieza">Empezar partida</button>
     <p class="suave">Tu rival es Maia, una red entrenada con partidas de personas: comete los fallos típicos de cada nivel. El Elo es el de Lichess, que suele salir algo más alto que el de chess.com.</p>`;
-  const pinta = () => { const d = elige.elo - 950; panel.querySelector('output').textContent = elige.elo; $('#nivel').textContent = d < -200 ? 'Más flojo que tú' : d <= 150 ? 'Más o menos tu nivel' : d <= 400 ? 'Un reto' : 'Muy por encima de ti'; };
+  const pinta = () => { const d = elige.elo - miElo; panel.querySelector('output').textContent = elige.elo; $('#nivel').textContent = d < -200 ? 'Más flojo que tú' : d <= 150 ? 'Más o menos tu nivel' : d <= 400 ? 'Un reto' : 'Muy por encima de ti'; };
+  $('#cambianivel').onclick = preguntaNivel;
   pinta(); $('#elo').oninput = e => { elige.elo = +e.target.value; pinta(); jugadores('w'); };
   panel.querySelectorAll('[data-color]').forEach(b => b.onclick = () => { elige.color = b.dataset.color; panel.querySelectorAll('[data-color]').forEach(x => x.classList.toggle('si', x === b)); });
   $('#empieza').onclick = async () => {
-    bd.ajuste('elige', { ...elige }).catch(() => {});
+    elige.guardado = true; bd.ajuste('elige', { ...elige }).catch(() => {});
     P = { id: Date.now(), v: 1, elo: elige.elo, color: elige.color === 'azar' ? (Math.random() < .5 ? 'w' : 'b') : elige.color, sans: [], resultado: '*', motivo: '' };
     sigue();
   };
@@ -203,5 +225,5 @@ async function retoma() { const v = (await bd.todas()).find(p => p.resultado ===
 addEventListener('keydown', e => { if (vista !== 'revision' || e.target.matches('input')) return; const n = { ArrowLeft: '-1', ArrowRight: '1', Home: 'ini' }[e.key]; if (n) { e.preventDefault(); navega(n); } });
 
 try { libro = await (await fetch(new URL('../vendor/aperturas.json', import.meta.url))).json(); } catch (e) { console.error('Sin libro de aperturas', e); }
-try { elige = { ...elige, ...(await bd.ajuste('elige')) }; await retoma(); } catch (e) { console.error(e); nueva(); avisa('Este navegador no deja guardar partidas.'); }
+try { const e = await bd.ajuste('elige'); if (e) elige = { ...elige, ...e, guardado: true }; miElo = await bd.ajuste('miElo') ?? null; await retoma(); } catch (e) { console.error(e); nueva(); avisa('Este navegador no deja guardar partidas.'); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

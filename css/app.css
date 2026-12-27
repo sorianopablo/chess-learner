@@ -45,6 +45,7 @@ input[type=range] { width: 100%; accent-color: var(--acento); height: 32px; marg
 .jugadas { display: grid; grid-template-columns: 34px 1fr 1fr; gap: 2px 4px; overflow: auto; min-height: 60px; font-variant-numeric: tabular-nums; align-content: start; flex: 1 0 150px; max-height: 260px; } #panel > * { flex-shrink: 0; }
 .jugadas > span { color: var(--suave); font-size: 14px; padding: 5px 0; }
 .jugadas button { text-align: left; background: none; padding: 4px 8px; min-height: 30px; border-radius: 5px; display: flex; gap: 7px; align-items: center; } .jugadas button.aqui { background: var(--alta); box-shadow: inset 0 0 0 1px var(--suave); }
+.niveles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .niveles button.si { background: var(--texto); color: #171b21; } .minivel { margin-top: 6px; } .minivel button { background: none; color: var(--acento); padding: 4px 8px; }
 .punto { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 800; }
 .punto, .insignia { grid-template: 100% / 100%; justify-items: center; line-height: 1; } .punto svg, .insignia svg { display: block; }
 .progreso { height: 8px; border-radius: 4px; background: var(--alta); overflow: hidden; } .progreso i { display: block; height: 100%; width: 0; background: var(--acento); transition: width .3s; }
