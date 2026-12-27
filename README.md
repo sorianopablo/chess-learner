@@ -2,7 +2,8 @@
 
 App web para aprender ajedrez: juegas contra un rival de nivel humano ajustable y luego revisas la partida, con cada jugada etiquetada y explicada en español. Todo corre en tu dispositivo, sin servidor.
 
-- Abrir: `./abrir` (con `--movil`, también desde el iPhone en la misma WiFi).
+- Web: https://chess-learner.pages.dev
+- Abrir en local: `./abrir` (con `--movil`, también desde el iPhone en la misma WiFi).
 - Pruebas: `node --test tests/analisis.test.mjs` y `node tests/navegador.mjs <carpeta> [movil|extras|ahogado|acerca]` (usa Chrome).
 
 ## Cómo está hecho
@@ -21,7 +22,7 @@ Sin dependencias ni compilación: HTML, CSS y módulos JS.
 Las etiquetas usan los umbrales publicados por chess.com sobre la curva de probabilidad de Lichess, así que se parecen a las de chess.com pero no son idénticas. «Brillante», «Genial» y «Ocasión perdida» son reglas propias: chess.com no publica las suyas.
 
 ## Publicar
-`herramientas/empaqueta.sh` deja en `dist/` solo lo que necesita la web. Es lo que se sube a Cloudflare Pages.
+`herramientas/empaqueta.sh` deja en `dist/` solo lo que necesita la web. Cloudflare Pages lo ejecuta y publica solo con cada cambio que llega a `main`. Para probar la web publicada: `WEB=https://chess-learner.pages.dev/ node tests/navegador.mjs <carpeta> movil`.
 
 ## Al cambiar cosas
 - Si cambias algo de `vendor/` o las piezas, sube el número de `CACHE` en `sw.js`.
