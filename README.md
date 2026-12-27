@@ -4,7 +4,7 @@ App web para aprender ajedrez: juegas contra un rival de nivel humano ajustable 
 
 - Web: https://chess-learner.pages.dev
 - Abrir en local: `./abrir` (con `--movil`, también desde el iPhone en la misma WiFi).
-- Pruebas: `node --test tests/*.test.mjs` y `node tests/navegador.mjs <carpeta> [movil|extras|ahogado|acerca|repaso|nivel]` (usa Chrome).
+- Pruebas: `node --test tests/*.test.mjs` y `node tests/navegador.mjs <carpeta> [movil|extras|ahogado|acerca|repaso|nivel|mesa]` (usa Chrome).
 
 ## Cómo está hecho
 Sin dependencias ni compilación: HTML, CSS y módulos JS.
@@ -18,6 +18,7 @@ Sin dependencias ni compilación: HTML, CSS y módulos JS.
 | `js/analisis.js` | Etiquetas y precisión |
 | `js/explica.js` | Frases en español |
 | `js/nivel.js` | Niveles y Elo estimado de quien juega |
+| `js/compartir.js` | Partidas entre dos personas y enlaces para enviarlas |
 | `js/almacen.js` | Partidas en IndexedDB |
 
 Las etiquetas usan los umbrales publicados por chess.com sobre la curva de probabilidad de Lichess, así que se parecen a las de chess.com pero no son idénticas. «Brillante», «Genial» y «Ocasión perdida» son reglas propias: chess.com no publica las suyas.

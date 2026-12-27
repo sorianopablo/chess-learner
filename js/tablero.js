@@ -10,7 +10,7 @@ const div = (clase, padre) => { const d = document.createElement('div'); d.class
 
 export class Tablero {
   constructor(el, { destinos = () => [], alMover = () => {} } = {}) {
-    Object.assign(this, { el, destinos, alMover, vista: 'w', piezas: new Map(), activo: false, sel: null, flechas: [], dibujos: [], rojas: new Set() });
+    Object.assign(this, { el, destinos, alMover, vista: 'w', cara: false, piezas: new Map(), activo: false, sel: null, flechas: [], dibujos: [], rojas: new Set() });
     el.classList.add('tablero');
     this.marcas = div('capa', el); this.capa = div('capa', el);
     this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); this.svg.setAttribute('viewBox', '0 0 8 8'); this.svg.classList.add('flechas'); el.append(this.svg);
@@ -23,7 +23,8 @@ export class Tablero {
     el.addEventListener('contextmenu', e => e.preventDefault());
   }
   xy(sq) { const c = sq.charCodeAt(0) - 97, f = 8 - +sq[1]; return this.vista === 'w' ? [c, f] : [7 - c, 7 - f]; }
-  pon(d, sq) { const [x, y] = this.xy(sq); d.style.transform = `translate(${x * 100}%,${y * 100}%)`; }
+  pon(d, sq) { const [x, y] = this.xy(sq); d.style.transform = `translate(${x * 100}%,${y * 100}%)` + this.giro(d); }
+  giro(d) { return this.cara && d.dataset.p && d.dataset.p[0] !== this.vista ? ' rotate(180deg)' : ''; } // cara a cara, las piezas de arriba miran a su dueño
   casilla(e) {
     const r = this.el.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * 8), y = Math.floor((e.clientY - r.top) / r.height * 8);
     if (x < 0 || y < 0 || x > 7 || y > 7) return null;
@@ -31,14 +32,14 @@ export class Tablero {
   }
   coordenadas() {
     this.el.querySelectorAll('.coord').forEach(x => x.remove());
-    for (let i = 0; i < 8; i++) {
-      const n = div('coord fila', this.el), l = div('coord col', this.el);
-      n.textContent = this.vista === 'w' ? 8 - i : i + 1; n.style.top = i * 12.5 + '%'; n.dataset.tono = i % 2;
-      l.textContent = 'abcdefgh'[this.vista === 'w' ? i : 7 - i]; l.style.left = i * 12.5 + '%'; l.dataset.tono = (i + 1) % 2;
+    for (const enfrente of this.cara ? [false, true] : [false]) for (let i = 0; i < 8; i++) { // las de enfrente son las mismas giradas 180° sobre el centro
+      const giro = enfrente ? ' enfrente' : '', blancas = (this.vista === 'w') !== enfrente, n = div('coord fila' + giro, this.el), l = div('coord col' + giro, this.el);
+      n.textContent = blancas ? 8 - i : i + 1; n.style[enfrente ? 'bottom' : 'top'] = i * 12.5 + '%'; n.dataset.tono = i % 2;
+      l.textContent = 'abcdefgh'[blancas ? i : 7 - i]; l.style[enfrente ? 'right' : 'left'] = i * 12.5 + '%'; l.dataset.tono = (i + 1) % 2;
     }
   }
-  pinta({ fen, vista = this.vista, ultima, jaque, flechas = [], insignia, activo = false }) {
-    if (vista !== this.vista) { this.vista = vista; this.coordenadas(); for (const [sq, d] of this.piezas) this.pon(d, sq); }
+  pinta({ fen, vista = this.vista, ultima, jaque, flechas = [], insignia, activo = false, cara = false }) {
+    if (vista !== this.vista || cara !== this.cara) { this.vista = vista; this.cara = cara; this.coordenadas(); for (const [sq, d] of this.piezas) this.pon(d, sq); }
     if (fen !== this.fen) { this.fen = fen; this.dibujos = []; this.rojas.clear(); this.trazo = null; }
     const nuevo = lee(fen), libres = [];
     for (const [sq, d] of [...this.piezas]) if (nuevo[sq] !== d.dataset.p) { this.piezas.delete(sq); libres.push(d); }
@@ -98,7 +99,7 @@ export class Tablero {
     if (!a.va && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 5) return;
     a.va = true; a.d.classList.add('arrastra');
     const r = this.el.getBoundingClientRect(), l = r.width / 8;
-    a.d.style.transform = `translate(${e.clientX - r.left - l / 2}px,${e.clientY - r.top - l / 2}px) scale(1.1)`; // la escala va aquí, detrás: como propiedad CSS aparte agrandaría también el desplazamiento
+    a.d.style.transform = `translate(${e.clientX - r.left - l / 2}px,${e.clientY - r.top - l / 2}px)${this.giro(a.d)} scale(1.1)`; // la escala va aquí, detrás: como propiedad CSS aparte agrandaría también el desplazamiento
   }
   sube(e) {
     if (this.trazo) { const from = this.trazo.from; this.trazo = null; return this.dibuja({ from, to: this.casilla(e) }); }
@@ -113,7 +114,7 @@ export class Tablero {
     const ops = this.destinos(from).filter(d => d.to === to);
     this.sel = null; this.resalta();
     if (!ops[0].promotion) return this.alMover({ from, to });
-    const color = ops[0].color, p = this.promo = div('promocion', this.el);
+    const color = ops[0].color, p = this.promo = div('promocion' + (this.cara && color !== this.vista ? ' enfrente' : ''), this.el);
     for (const t of 'qnrb') { const b = document.createElement('button'); b.style.backgroundImage = `url("${PIEZA(color, t)}")`; b.title = { q: 'Dama', n: 'Caballo', r: 'Torre', b: 'Alfil' }[t]; b.setAttribute('aria-label', b.title); b.onclick = () => { p.remove(); this.promo = null; this.alMover({ from, to, promotion: t }); }; p.append(b); }
   }
 }

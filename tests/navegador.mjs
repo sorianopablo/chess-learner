@@ -1,7 +1,7 @@
-// Prueba de punta a punta en Chrome sin ventana. Uso: node tests/navegador.mjs <carpeta capturas> [movil|extras|ahogado|acerca|repaso|nivel]
+// Prueba de punta a punta en Chrome sin ventana. Uso: node tests/navegador.mjs <carpeta capturas> [movil|extras|ahogado|acerca|repaso|nivel|mesa]
 // Con CARPETA=dist prueba el paquete; con WEB=https://… prueba la web publicada (sin la parte sin conexión).
 import { spawn } from 'child_process'; import { mkdtempSync, writeFileSync, rmSync } from 'fs'; import { tmpdir } from 'os'; import { join } from 'path';
-const [, , dir, modo] = process.argv, movil = modo === 'movil' || modo === 'acerca' || modo === 'repaso', WEB = process.env.WEB, ahogado = modo === 'ahogado', extras = modo === 'extras' || ahogado, P = { movil: 8391, extras: 8392, ahogado: 8393, acerca: 8394, repaso: 8395, nivel: 8396 }[modo] ?? 8390, D = P + 1000, casa = mkdtempSync(join(tmpdir(), 'cl-'));
+const [, , dir, modo] = process.argv, movil = modo === 'movil' || modo === 'acerca' || modo === 'repaso' || modo === 'mesa', WEB = process.env.WEB, ahogado = modo === 'ahogado', extras = modo === 'extras' || ahogado, P = { movil: 8391, extras: 8392, ahogado: 8393, acerca: 8394, repaso: 8395, nivel: 8396, mesa: 8397 }[modo] ?? 8390, D = P + 1000, casa = mkdtempSync(join(tmpdir(), 'cl-'));
 const srv = spawn('python', [new URL('../servidor.py', import.meta.url).pathname], { env: { ...process.env, PUERTO: P } });
 const ch = spawn('google-chrome-stable', ['--headless=new', `--remote-debugging-port=${D}`, `--user-data-dir=${casa}`, '--no-first-run', '--disable-extensions', 'about:blank'], { stdio: 'ignore' });
 const T0 = Date.now(), log = console.log; console.log = (...a) => log(((Date.now() - T0) / 1000).toFixed(1).padStart(6), ...a);
@@ -16,7 +16,7 @@ try {
   const foto = async n => writeFileSync(join(dir, `${movil ? 'movil' : 'pc'}-${n}.png`), Buffer.from((await cdp('Page.captureScreenshot')).result.data, 'base64'));
   const clic = async s => { await hasta(`!!document.querySelector('${s}')`, 5); await js(`document.querySelector('${s}').click()`); };
   await cdp('Runtime.enable'); await cdp('Page.enable');
-  await cdp('Emulation.setDeviceMetricsOverride', movil ? { width: 390, height: 844, deviceScaleFactor: 2, mobile: true } : { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
+  await cdp('Emulation.setDeviceMetricsOverride', movil ? { width: 390, height: modo === 'mesa' ? 664 : 844, deviceScaleFactor: 2, mobile: true } : { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
   if (movil) await cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
   await cdp('Page.navigate', { url: WEB ?? `http://localhost:${P}/` }); await hasta(`!!document.querySelector('#guardanivel')`, 20); await pausa(400); await foto('0-nivel');
   // Primera vez: pregunta el nivel, y el rival empieza en ese mismo nivel.
@@ -79,6 +79,41 @@ try {
     await cdp('Page.reload'); await pausa(500); await hasta(`!!document.querySelector('#empieza')`, 20); await clic('#cambianivel'); await clic('[data-nivel="800"]'); await clic('#guardanivel'); await hasta(`!!document.querySelector('#empieza')`, 5); igual(await nivel(), ['800', 'Principiante · Más o menos tu nivel'], 'cambio de nivel');
     if (await js(`document.documentElement.scrollWidth>innerWidth`)) throw new Error('Se sale de ancho');
     if (errores.length) throw new Error('consola: ' + errores.join()); console.log('REPASO BIEN'); throw 0;
+  }
+  if (modo === 'mesa') {
+    // 390×664: un iPhone con las barras de Safari a la vista.
+    const igual = (a, b, q) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${q}: ${JSON.stringify(a)} en vez de ${JSON.stringify(b)}`); };
+    const estado = () => js(`['#abajo','#arriba'].map(z=>document.querySelector(z+' .estado').innerText.trim())`), z = (lado, k) => clic(`#${lado} [data-z="${k}"]`), mueve = async (a, b) => { await toca(await punto(a)); await toca(await punto(b)); await pausa(60); };
+    const todas = () => js(`new Promise(r=>{const q=indexedDB.open('chess-learner');q.onsuccess=()=>{const d=q.result,s=d.transaction('partidas').objectStore('partidas').getAll();s.onsuccess=()=>{d.close();r(s.result)}}})`);
+    const empieza = async color => { await clic('[data-modo=mesa]'); await hasta(`!!document.querySelector('#rival')`, 5); await js(`for(const [s,v] of [['#rival','Papá <b>'],['#yo','Ana']]){const x=document.querySelector(s);x.value=v;x.dispatchEvent(new Event('input'))}`); await clic(`[data-color=${color}]`); await foto('mesa-nueva'); await clic('#empieza'); await hasta(`document.body.classList.contains('cara')`, 5); };
+    const cabe = async q => { const mal = await js(`(()=>{const r=e=>e.getBoundingClientRect(),t=r(document.querySelector('#tablero')),m=[];for(const s of ['#abajo','#arriba']){for(const e of document.querySelectorAll(s+' button,'+s+' .quien,'+s+' .estado')){const b=r(e);if(b.left<-.5||b.right>innerWidth+.5||b.top<-.5||b.bottom>innerHeight+.5||(s==='#abajo'?b.top<t.bottom-.5:b.bottom>t.top+.5)||e.scrollWidth>e.clientWidth+1)m.push(s+' '+e.innerText+' '+[b.left,b.top,b.right,b.bottom].map(Math.round))}}if(Math.abs((t.top+t.bottom)/2-innerHeight/2)>1)m.push('tablero descentrado');return m})()`); if (mal.length) throw new Error(`${q}, no cabe: ${mal.join(' | ')}`); };
+    const giradas = () => js(`(()=>{const f=c=>[...document.querySelectorAll('.pieza')].filter(d=>d.dataset.p[0]===c).map(d=>d.style.transform.includes('rotate(180deg)'));return ['w','b'].map(c=>{const l=f(c);return l.every(x=>x)?'giradas':l.some(x=>x)?'mezcla':'rectas'})})()`);
+    await empieza('w'); igual(await estado(), ['Te toca', 'Juega tu rival'], 'estado inicial'); igual(await giradas(), ['rectas', 'giradas'], 'piezas'); igual(await js(`document.querySelectorAll('.coord.enfrente').length`), 16, 'coordenadas de enfrente'); await cabe('inicio');
+    igual(await js(`(()=>{const c=s=>{const r=document.querySelector(s).getBoundingClientRect(),t=document.querySelector('#tablero').getBoundingClientRect();return [r.left+r.width/2-t.left-t.width/2,r.top+r.height/2-t.top-t.height/2].map(Math.round)},a=c('.coord.col'),b=c('.coord.col.enfrente'),d=c('.coord.fila'),e=c('.coord.fila.enfrente');return Math.abs(a[0]+b[0])<2&&Math.abs(a[1]+b[1])<2&&Math.abs(d[0]+e[0])<2&&Math.abs(d[1]+e[1])<2})()`), true, 'coordenadas simétricas');
+    igual(await js(`(()=>{const l=[...document.querySelectorAll('.coord')].map(e=>{const r=document.createRange();r.selectNodeContents(e);return r.getBoundingClientRect()});return l.some((a,i)=>l.some((b,j)=>i<j&&a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1))})()`), false, 'coordenadas que se pisan');
+    await mueve('e2', 'e4'); igual(await estado(), ['Juega tu rival', 'Te toca'], 'turno de enfrente'); await mueve('d7', 'd5'); await mueve('e4', 'd5'); await mueve('d8', 'd5'); igual(await giradas(), ['rectas', 'giradas'], 'piezas tras mover'); await pausa(250); await foto('mesa-jugando'); await cabe('jugando');
+    igual((await todas())[0].sans, ['e4', 'd5', 'exd5', 'Qxd5'], 'guardada');
+    // Arrastrar una pieza de enfrente: sigue girada y centrada.
+    await mueve('b1', 'c3'); const A = await punto('d5'), B = await punto('a5'); await raton('mousePressed', A); await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: B[0], y: B[1], button: 'left', buttons: 1 }); await pausa(200);
+    const [x, y, giro] = await js(`(()=>{const d=document.querySelector('.arrastra'),r=d.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2,d.style.transform.includes('rotate(180deg)')]})()`); if (Math.hypot(x - B[0], y - B[1]) > 1.5 || !giro) throw new Error('Arrastre de enfrente mal'); await raton('mouseReleased', B); await pausa(100);
+    // Cada lado puede repasar y deshacer; el tablero no se gira nunca.
+    await z('arriba', '-1'); igual(await estado(), ['Repasando: 3. Cc3', 'Repasando: 3. Cc3'], 'repaso'); await cabe('repaso'); await z('arriba', '1'); await z('arriba', 'deshaz'); igual([(await todas())[0].sans.length, await estado()], [5, ['Juega tu rival', 'Te toca']], 'deshacer una'); igual(await js(`document.querySelector('.coord.col').textContent`), 'a', 'tablero fijo');
+    // Recargar a mitad vuelve a la mesa.
+    await cdp('Page.reload'); await pausa(500); await hasta(`document.body.classList.contains('cara')`, 20); igual(await estado(), ['Juega tu rival', 'Te toca'], 'recarga');
+    await z('arriba', 'acaba'); await cabe('acabar'); await foto('mesa-acabar'); await z('arriba', 'tablas'); igual(await estado(), ['Te ofrecen tablas', 'Tablas ofrecidas'], 'tablas'); await cabe('tablas'); await z('abajo', 'rechaza'); await z('arriba', 'acaba'); await z('arriba', 'rinde'); igual(await estado(), ['Has ganado Tu rival se ha rendido', 'Has perdido Te has rendido'], 'fin'); await cabe('fin'); await foto('mesa-fin');
+    // Revancha: cambian los colores y las negras quedan abajo, rectas.
+    await z('abajo', 'otra'); await pausa(100); igual(await giradas(), ['giradas', 'rectas'], 'revancha'); igual(await estado(), ['Juega tu rival', 'Te toca'], 'empieza enfrente');
+    for (const [a, b] of [['e2', 'e4'], ['e7', 'e5'], ['f1', 'c4'], ['b8', 'c6'], ['d1', 'h5'], ['g8', 'f6'], ['h5', 'f7']]) await mueve(a, b);
+    igual(await estado(), ['Has perdido Jaque mate', 'Has ganado Jaque mate'], 'mate'); console.log('mesa: bien');
+    await z('abajo', 'revisa'); await hasta(`!!document.querySelector('.grafica')`, 60); igual(await js(`[document.body.classList.contains('cara'),document.querySelectorAll('.coord.enfrente').length,document.querySelector('#envia').innerText]`), [false, 0, 'Enviar partida a Papá <b>'], 'revisión'); igual(await giradas(), ['rectas', 'rectas'], 'revisión sin girar');
+    // El enlace, abierto en otro móvil (base vacía): la partida llega desde el otro lado y se puede analizar.
+    await js(`(()=>{navigator.share=async d=>{window.enlace=d.url}})()`); await clic('#envia'); await hasta('!!window.enlace', 5); const enlace = await js('window.enlace'), mia = (await todas()).at(-1); console.log('enlace de', enlace.length, 'caracteres');
+    const vacia = `new Promise(r=>{const q=indexedDB.open('chess-learner');q.onsuccess=()=>{const d=q.result,t=d.transaction(['partidas','ajustes'],'readwrite');t.objectStore('partidas').clear();t.objectStore('ajustes').clear();t.oncomplete=()=>{d.close();r(1)}}})`;
+    await js(vacia); await cdp('Page.navigate', { url: 'about:blank' }); await pausa(200); await cdp('Page.navigate', { url: enlace }); await pausa(300); await hasta(`!!document.querySelector('.grafica')`, 60);
+    const suya = (await todas())[0]; igual([suya.color, suya.rival, suya.yo, suya.sans, suya.resultado, suya.id], ['w', 'Ana', 'Papá <b>', mia.sans, '1-0', mia.id], 'partida recibida'); if (!(await js(`document.querySelector('#ficha').innerText`)).startsWith('Has ganado')) throw new Error('No se ve desde su lado'); await foto('mesa-recibida'); igual(await js('location.hash'), '', 'dirección limpia');
+    await js(`location.hash='${new URL(enlace).hash}'`); await pausa(500); igual((await todas()).length, 1, 'no se duplica'); await js(`location.hash='#p=basura'`); await pausa(300); igual((await todas()).length, 1, 'enlace roto');
+    await clic('[data-ir=partidas]'); await hasta(`!!document.querySelector('.partida')`, 5); await foto('mesa-partidas'); if (!(await js(`document.querySelector('.partida').innerText`)).includes('contra Ana')) throw new Error('Lista mal');
+    if (errores.length) throw new Error('consola: ' + errores.join()); console.log('MESA BIEN'); throw 0;
   }
   if (modo === 'nivel') {
     const igual = (a, b, q) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${q}: ${JSON.stringify(a)} en vez de ${JSON.stringify(b)}`); };

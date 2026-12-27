@@ -11,8 +11,8 @@ export const nivelDe = elo => NIVELES.findLast(n => elo >= n.desde) ?? NIVELES[0
 export const limita = elo => Math.max(600, Math.min(2200, elo));
 export const redondea = elo => limita(Math.round(elo / 50) * 50); // los niveles de Maia van de 50 en 50
 
-// Cuentan las acabadas, sin jugadas deshechas y sin rendirse nada más empezar.
-export const cuenta = p => p.resultado !== '*' && !p.deshechas && !(p.motivo === 'Te has rendido' && p.sans.length < 10);
+// Cuentan las acabadas contra Maia, sin jugadas deshechas y sin rendirse nada más empezar.
+export const cuenta = p => p.resultado !== '*' && !p.tipo && !p.deshechas && !(p.motivo === 'Te has rendido' && p.sans.length < 10);
 
 // El Elo que mejor explica los resultados contra rivales de Elo conocido, partiendo del que dijo la persona.
 export function estima(partidas, dicho) {
