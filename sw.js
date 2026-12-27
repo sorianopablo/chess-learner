@@ -11,6 +11,6 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const c = await caches.open(CACHE), hay = () => c.match(e.request, { ignoreSearch: true });
     if (fijo) { const r = await hay(); if (r) return r; }
-    try { const r = await fetch(e.request); if (r.ok) c.put(e.request, r.clone()); return r; } catch (x) { return (await hay()) ?? (e.request.mode === 'navigate' ? await c.match('./') : null) ?? Promise.reject(x); }
+    try { const r = await fetch(e.request); if (r.ok) c.put(e.request, r.clone()); return r.ok ? r : (await hay()) ?? r; } catch (x) { return (await hay()) ?? (e.request.mode === 'navigate' ? await c.match('./') : null) ?? Promise.reject(x); }
   })());
 });

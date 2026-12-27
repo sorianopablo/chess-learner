@@ -28,6 +28,10 @@
   <section id="lista" hidden></section>
 </main>
 <div id="aviso" role="status"></div>
-<script type="module" src="js/app.js"></script>
+<script>
+// Si falta un archivo (por ejemplo, justo mientras se publica una versión), vuelve a intentarlo solo, hasta 5 veces.
+function reintenta() { const n = +sessionStorage.reintentos || 0; if (n < 5) { sessionStorage.reintentos = n + 1; setTimeout(() => location.reload(), 3000); } }
+</script>
+<script type="module" src="js/app.js" onerror="reintenta()" onload="sessionStorage.removeItem('reintentos')"></script>
 </body>
 </html>
