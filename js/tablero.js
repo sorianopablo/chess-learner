@@ -1,4 +1,5 @@
 // Tablero 2D: tocar-tocar o arrastrar, flechas, resaltados e insignia de calidad.
+// Con el botón derecho se dibuja: arrastrar hace una flecha y un clic marca la casilla en rojo. Repetirlo lo quita; el clic izquierdo o cambiar de posición lo borra todo.
 export const PIEZA = (c, t) => new URL(`../img/piezas/${c}${t.toUpperCase()}.svg`, import.meta.url).href;
 const lee = fen => {
   const r = {};
@@ -9,7 +10,7 @@ const div = (clase, padre) => { const d = document.createElement('div'); d.class
 
 export class Tablero {
   constructor(el, { destinos = () => [], alMover = () => {} } = {}) {
-    Object.assign(this, { el, destinos, alMover, vista: 'w', piezas: new Map(), activo: false, sel: null });
+    Object.assign(this, { el, destinos, alMover, vista: 'w', piezas: new Map(), activo: false, sel: null, flechas: [], dibujos: [], rojas: new Set() });
     el.classList.add('tablero');
     this.marcas = div('capa', el); this.capa = div('capa', el);
     this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); this.svg.setAttribute('viewBox', '0 0 8 8'); this.svg.classList.add('flechas'); el.append(this.svg);
@@ -18,7 +19,8 @@ export class Tablero {
     el.addEventListener('pointerdown', e => this.baja(e));
     el.addEventListener('pointermove', e => this.mueve(e));
     el.addEventListener('pointerup', e => this.sube(e));
-    el.addEventListener('pointercancel', () => this.suelta());
+    el.addEventListener('pointercancel', () => { this.suelta(); this.trazo = null; this.dibujaFlechas(); });
+    el.addEventListener('contextmenu', e => e.preventDefault());
   }
   xy(sq) { const c = sq.charCodeAt(0) - 97, f = 8 - +sq[1]; return this.vista === 'w' ? [c, f] : [7 - c, 7 - f]; }
   pon(d, sq) { const [x, y] = this.xy(sq); d.style.transform = `translate(${x * 100}%,${y * 100}%)`; }
@@ -37,6 +39,7 @@ export class Tablero {
   }
   pinta({ fen, vista = this.vista, ultima, jaque, flechas = [], insignia, activo = false }) {
     if (vista !== this.vista) { this.vista = vista; this.coordenadas(); for (const [sq, d] of this.piezas) this.pon(d, sq); }
+    if (fen !== this.fen) { this.fen = fen; this.dibujos = []; this.rojas.clear(); this.trazo = null; }
     const nuevo = lee(fen), libres = [];
     for (const [sq, d] of [...this.piezas]) if (nuevo[sq] !== d.dataset.p) { this.piezas.delete(sq); libres.push(d); }
     for (const sq in nuevo) {
@@ -52,7 +55,7 @@ export class Tablero {
     this.estado = { ultima, jaque, insignia }; this.activo = activo; this.el.classList.toggle('activo', activo);
     if (!activo) this.sel = null;
     this.promo?.remove(); this.promo = null;
-    this.dibujaFlechas(flechas); this.resalta();
+    this.flechas = flechas; this.dibujaFlechas(); this.resalta();
   }
   resalta() {
     this.marcas.replaceChildren(); this.encima.replaceChildren();
@@ -60,17 +63,26 @@ export class Tablero {
     const { ultima, jaque, insignia } = this.estado ?? {};
     if (ultima) { m(ultima.from, 'ultima'); m(ultima.to, 'ultima'); }
     if (jaque) m(jaque, 'jaque');
+    for (const sq of this.rojas) m(sq, 'roja');
     if (this.sel) { m(this.sel, 'sel'); for (const d of this.destinos(this.sel)) m(d.to, this.piezas.has(d.to) ? 'destino come' : 'destino'); }
     if (insignia) { const d = div('sitio', this.encima); this.pon(d, insignia.sq); const b = div('insignia', d); b.innerHTML = insignia.signo; b.style.background = insignia.color; }
   }
-  dibujaFlechas(fl) {
+  dibujaFlechas() {
+    const t = this.trazo, fl = [...this.flechas, ...this.dibujos, ...(t?.to && t.to !== t.from ? [t] : [])].map(f => ({ color: '#f0a020', ...f }));
     this.svg.innerHTML = fl.map(({ from, to, color }) => {
       const [a, b] = this.xy(from), [c, d] = this.xy(to), L = Math.hypot(c - a, d - b), ux = (c - a) / L, uy = (d - b) / L;
       const x1 = a + .5 + ux * .25, y1 = b + .5 + uy * .25, x2 = c + .5 - ux * .35, y2 = d + .5 - uy * .35, px = -uy, py = ux;
       return `<g fill="${color}" stroke="${color}" opacity=".85"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width=".15"/><path stroke="none" d="M${x2 + px * .22} ${y2 + py * .22}L${x2 - px * .22} ${y2 - py * .22}L${x2 + ux * .36} ${y2 + uy * .36}Z"/></g>`;
     }).join('');
   }
+  dibuja({ from, to }) { // botón derecho soltado
+    if (from === to) { if (!this.rojas.delete(from)) this.rojas.add(from); this.resalta(); }
+    else if (to) { const i = this.dibujos.findIndex(f => f.from === from && f.to === to); if (i < 0) this.dibujos.push({ from, to }); else this.dibujos.splice(i, 1); }
+    this.dibujaFlechas();
+  }
   baja(e) {
+    if (e.button === 2 && !this.promo) { const from = this.casilla(e); if (from) { this.trazo = { from, to: from }; this.el.setPointerCapture(e.pointerId); } return; }
+    if (!e.button && (this.dibujos.length || this.rojas.size)) { this.dibujos = []; this.rojas.clear(); this.dibujaFlechas(); this.resalta(); }
     if (!this.activo || this.promo || e.button) return;
     const sq = this.casilla(e); if (!sq) return;
     if (this.sel && sq !== this.sel && this.destinos(this.sel).some(d => d.to === sq)) return this.intenta(this.sel, sq);
@@ -80,13 +92,16 @@ export class Tablero {
     this.el.setPointerCapture(e.pointerId);
   }
   mueve(e) {
+    if (this.trazo) { const to = this.casilla(e); if (to !== this.trazo.to) { this.trazo.to = to; this.dibujaFlechas(); } return; }
     const a = this.arr; if (!a) return;
+    if (e.buttons & 2) { this.suelta(); this.sel = null; return this.resalta(); } // el derecho cancela el arrastre
     if (!a.va && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 5) return;
     a.va = true; a.d.classList.add('arrastra');
     const r = this.el.getBoundingClientRect(), l = r.width / 8;
     a.d.style.transform = `translate(${e.clientX - r.left - l / 2}px,${e.clientY - r.top - l / 2}px) scale(1.1)`; // la escala va aquí, detrás: como propiedad CSS aparte agrandaría también el desplazamiento
   }
   sube(e) {
+    if (this.trazo) { const from = this.trazo.from; this.trazo = null; return this.dibuja({ from, to: this.casilla(e) }); }
     const a = this.arr; if (!a) return;
     this.suelta();
     if (!a.va) { if (this.repetida) { this.sel = null; this.resalta(); } return; }
