@@ -75,7 +75,8 @@ try {
     const y = await js(sitioNav);
     await clic('[data-n="-1"]'); await clic('[data-n="-1"]'); igual(await h1(), 'Repasando: 4… Cc6', 'repaso'); igual(await js(activo), false, 'tablero parado'); igual(await mat(), [[2, '+8'], [2, '']], 'material al repasar'); await pausa(300); await foto('repaso');
     igual(await js(`document.querySelector('#deshaz').disabled`), true, 'deshacer parado');
-    await clic('[data-n=ini]'); igual(await h1(), 'Repasando: posición inicial', 'inicio'); igual(await mat(), [[0, ''], [0, '']], 'material al inicio'); igual(await js(sitioNav), y, 'sitio de los botones');
+    await clic('[data-n=ini]'); igual(await h1(), 'Repasando: posición inicial', 'inicio');
+    igual(await js(`(()=>{const r=document.documentElement;document.querySelector('#lista').innerHTML='<b class="pri"></b>';r.classList.add('abajo');const c=getComputedStyle(r).backgroundColor;r.classList.remove('abajo');document.querySelector('#lista').innerHTML='';return c})()`), 'rgb(244, 244, 239)', 'jugando, por abajo asoma claro aunque la lista oculta tenga su botón'); igual(await mat(), [[0, ''], [0, '']], 'material al inicio'); igual(await js(sitioNav), y, 'sitio de los botones');
     for (let i = 0; i < 10; i++) await clic('[data-n="1"]'); igual(await h1(), 'Te toca', 'vuelta con ▶'); igual(await js(activo), true, 'tablero vivo');
     await clic('.jugadas button[data-i="2"]'); igual(await h1(), 'Repasando: 2. exd5', 'tocar jugada'); await toca(await punto('e4')); await pausa(100); igual(await h1(), 'Te toca', 'vuelta tocando el tablero');
     // Repasar mientras Maia piensa: su jugada entra, pero no te saca de donde estabas.

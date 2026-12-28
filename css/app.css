@@ -118,7 +118,7 @@ input[type=range]:focus-visible { outline-offset: 0; }
 
 /* Móvil: una columna, el tablero de lado a lado y los botones abajo, a mano */
 @media (max-width: 820px) {
-  html.abajo:has(.pri) { background: var(--tinta); } html.abajo:has(.cara #abajo.toca), html:not(.abajo):has(.cara #arriba.toca) { background: var(--marca); }
+  html.abajo:has(main > :not([hidden]) .pri) { background: var(--tinta); } html.abajo:has(.cara #abajo.toca), html:not(.abajo):has(.cara #arriba.toca) { background: var(--marca); }
   header strong { display: none; }
   main { display: flex; flex-direction: column; } #panel, #lista { flex: 1; }
   .portada #mesa { display: none; } .revisa #panel { min-height: var(--alto, 0); padding-bottom: var(--pie); }
