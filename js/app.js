@@ -45,16 +45,10 @@ let acabando = null, tablas = null;      // en la mesa: quién ha abierto «Acab
 let rev = null;          // revisión abierta: { ms, cl, evals, i, linea }
 const tab = new Tablero($('#tablero'), { destinos: sq => g.moves({ square: sq, verbose: true }), alMover: mueveHumano });
 
-// Al tirar de la página en el iPhone asoma el fondo de html, uno solo para los dos bordes: se cambia según por cuál se tire (ver css/app.css).
-{ const raiz = document.documentElement, sobra = () => raiz.scrollHeight - innerHeight, abajo = si => raiz.classList.toggle('abajo', si); let y0 = 0;
-  addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
-  addEventListener('touchmove', e => { if (sobra() < 40) abajo(e.touches[0].clientY < y0); }, { passive: true }); // cabe entera: manda hacia dónde va el dedo
-  addEventListener('scroll', () => { if (sobra() >= 40) abajo(scrollY > sobra() / 2); }, { passive: true }); }
-
 function rey(j) { if (!j.inCheck()) return null; for (const f of j.board()) for (const c of f) if (c?.type === 'k' && c.color === j.turn()) return c.square; }
 function pantalla(v, inicio = false) { // inicio: pantallas sin partida todavía; en el móvil van sin tablero
   vista = v; turno++; hilo++; toque(); corte = ''; ojo = null; if (abierta) { remata(abierta); abierta = null; } tab.el.classList.remove('pasado'); panel.style.removeProperty('--alto'); rev?.equipo?.cierra(); if (v !== 'revision') rev = null;
-  document.body.classList.toggle('revisa', v === 'revision'); document.body.classList.toggle('portada', inicio); document.body.classList.remove('jugando'); scrollTo(0, 0);
+  document.body.classList.toggle('revisa', v === 'revision'); document.body.classList.toggle('portada', inicio); document.body.classList.remove('jugando'); scrollTo(0, document.body.scrollTop = 0); // en el móvil se desliza body; en el ordenador, la página
   const cara = v === 'jugar' && mesa(); document.body.classList.toggle('cara', cara); despierta(cara || (v === 'jugar' && lejos() && P.resultado === '*')); acabando = tablas = null;
   for (const z of ['#arriba', '#abajo']) $(z).classList.remove('toca', 'fin');
   $('#mesa').hidden = v === 'partidas'; panel.hidden = v === 'partidas' || cara; $('#lista').hidden = v !== 'partidas'; $('#barra').hidden = v !== 'revision';
@@ -68,6 +62,8 @@ async function despierta(si) {
   if (vela && !vela.released) return;
   try { const v = await navigator.wakeLock.request('screen'); if (velar) vela = v; else v.release(); } catch {} // si no se puede, se juega igual
 }
+// El teclado del iPhone puede dejar la página corrida al cerrarse; en el móvil está quieta (ver css/app.css) y con el dedo no se podría devolver a su sitio.
+addEventListener('focusout', () => setTimeout(() => { if (getComputedStyle(document.documentElement).overflowY === 'hidden' && !document.activeElement?.matches('input')) scrollTo(0, 0); }, 50));
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (velar) despierta(true); toque(); });
 const NOMBRE = { p: ['peón', 'peones'], n: ['caballo', 'caballos'], b: ['alfil', 'alfiles'], r: ['torre', 'torres'], q: ['dama', 'damas'] };
 function comidas(color, { comidas, dif }) {
@@ -114,7 +110,7 @@ async function nueva() {
   const cambia = m => { // solo se toca lo que depende del modo: el resto de la pantalla no se mueve ni parpadea
     modo = elige.modo = m; dos = m !== 'maia'; elegido('modo', m); jugadores('w'); if (dos) $('#arriba').innerHTML = '<b>Rival</b>';
     $('#empieza').firstChild.data = m === 'lejos' ? 'Crear partida' : 'Empezar partida';
-    $('#explica').textContent = { maia: 'Maia comete los fallos típicos de cada nivel. El Elo es el de Lichess, algo más alto que el de chess.com.', mesa: 'Poned el móvil plano entre los dos: tú juegas desde abajo y la otra persona desde arriba, con sus piezas y sus botones mirando hacia su lado. No cuenta para tu nivel.', lejos: 'Te daremos un enlace para mandárselo a tu rival. En cuanto lo abra, empezáis. Podéis cerrar la app y seguir luego. Al acabar, cada uno tiene la partida en su móvil. No cuenta para tu nivel.' }[m];
+    $('#explica').textContent = { maia: 'Maia comete los fallos típicos de cada nivel. El Elo es el de Lichess, algo más alto que el de chess.com.', mesa: 'Poned el móvil plano entre los dos: tú juegas desde abajo y la otra persona desde arriba, cada uno con sus botones. No cuenta para tu nivel.', lejos: 'Te daremos un enlace para mandárselo a tu rival. En cuanto lo abra, empezáis. Podéis cerrar la app y seguir luego. Al acabar, cada uno tiene la partida en su móvil. No cuenta para tu nivel.' }[m];
     $('#opciones').innerHTML = m === 'mesa' ? campo('rival', '¿Con quién juegas?', elige.rival, 'Rival') + campo('yo', 'Tu nombre, para cuando le envíes la partida', elige.yo, 'Opcional') : m === 'lejos' ? campo('yo', 'Tu nombre, lo verá tu rival', elige.yo, 'Rival') : `<div class="nivel"><div class="elo"><div><label for="elo">Nivel del rival</label><b id="nivel"></b></div><output></output></div>${barraNivel('elo')}
       <p class="suave">${yo.calculado ? `Tu nivel: ${yo.elo}, calculado con tus últimas ${yo.n} partidas. No cuentan las que tienen jugadas deshechas.` : `Tu nivel: ${yo.elo}. <button class="enlace" id="cambianivel">Cambiar</button><br>Lo calculará la app cuando lleves ${MINIMO} partidas sin deshacer jugadas; van ${yo.n}.`}</p></div>`;
     for (const id of ['rival', 'yo']) if ($('#' + id)) $('#' + id).oninput = e => { elige[id] = e.target.value; };

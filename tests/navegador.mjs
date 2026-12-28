@@ -28,10 +28,14 @@ try {
   await js(`window.fijos=[...document.querySelectorAll('.cab img, .colores, #empieza')]`); const elo = await js(`document.querySelector('#elo').value`);
   for (const [m, sale, boton] of [['mesa', '#rival', 'Empezar partida'], ['lejos', '#yo', 'Crear partida'], ['maia', '#elo', 'Empezar partida']]) { await clic(`[data-modo=${m}]`); if (!await js(`!!document.querySelector('${sale}')&&document.querySelector('#empieza').innerText==='${boton}'&&fijos.length===3&&fijos.every(x=>x.isConnected)`)) throw new Error('Al cambiar de modo se rehace la pantalla: ' + m); }
   if (await js(`document.querySelector('#elo').value`) !== elo) throw new Error('Cambiar de modo pierde el nivel elegido');
-  // Al tirar de la página por abajo asoma negro, como el botón; por arriba, claro.
-  if (movil) { const asoma = (a, b) => js(`(()=>{for(const [t,y] of [['touchstart',${a}],['touchmove',${b}]]){const o=new Touch({identifier:1,target:document.body,clientX:9,clientY:y});dispatchEvent(new TouchEvent(t,{touches:[o]}))}return getComputedStyle(document.documentElement).backgroundColor})()`), cabe = await js(`document.documentElement.scrollHeight-innerHeight<40`);
-    if (cabe && (await asoma(500, 400) !== 'rgb(27, 28, 29)' || await asoma(400, 500) !== 'rgb(244, 244, 239)')) throw new Error('El color que asoma al tirar no es el del borde');
-    if (!cabe) { const c = async y => { await js(`scrollTo(0,${y})`); await pausa(100); return js(`getComputedStyle(document.documentElement).backgroundColor`); }; if (await c(9999) !== 'rgb(27, 28, 29)' || await c(0) !== 'rgb(244, 244, 239)') throw new Error('El color que asoma al deslizar no es el del borde'); } }
+  // Elegir solo pinta de amarillo: ni las opciones, ni los colores, ni las pestañas cambian de sitio o de tamaño.
+  const medidas = () => js(`JSON.stringify([...document.querySelectorAll('[data-modo],[data-modo] b,[data-color],[data-color] *,nav > *')].map(e=>{const r=e.getBoundingClientRect(),t=document.querySelector('[data-color]').getBoundingClientRect().top;return [e.innerText??'',r.left,r.width,r.height,e.closest('[data-color]')?r.top-t:r.top]}))`), quietas = await medidas();
+  for (const x of ['[data-modo=mesa]', '[data-modo=lejos]', '[data-modo=maia]', '[data-color=w]', '[data-color=b]', '[data-color=azar]']) { await clic(x); if (await medidas() !== quietas) throw new Error('Al elegir se mueve algo: ' + x); }
+  // En el móvil se desliza body, con el botón siempre abajo; html no se mueve ni cambia de color, porque es lo que se ve en la franja de la hora del iPhone.
+  if (movil) for (const y of [9999, 0]) {
+    const r = await js(`(()=>{const b=document.body,R=getComputedStyle(document.documentElement);b.scrollTop=${y};scrollTo(0,${y});return {fondo:R.backgroundColor,fija:R.overflowY,pagina:scrollY,falta:Math.round(${y ? 'b.scrollHeight-b.clientHeight-b.scrollTop' : 'b.scrollTop'}),boton:Math.round(innerHeight-document.querySelector('#empieza').getBoundingClientRect().bottom),bajo:getComputedStyle(b).getPropertyValue('--bajo').trim()}})()`);
+    if (JSON.stringify(r) !== JSON.stringify({ fondo: 'rgb(244, 244, 239)', fija: 'hidden', pagina: 0, falta: 0, boton: 0, bajo: '#1b1c1d' })) throw new Error('La página no se desliza como debe: ' + JSON.stringify(r));
+  }
   await pausa(200); await foto('1-inicio');
   const punto = sq => js(`(()=>{const r=document.querySelector('#tablero').getBoundingClientRect();const g=document.querySelector('.coord.col').textContent==='h',x=${'abcdefgh'.indexOf(sq[0])},y=${8 - +sq[1]};return [r.left+r.width/8*((g?7-x:x)+.5),r.top+r.height/8*((g?7-y:y)+.5)]})()`);
   const raton = async (type, [x, y]) => cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
@@ -51,7 +55,7 @@ try {
   // Recorre la revisión con ▶ y comprueba que el botón no se mueve ni un píxel, con la página arriba, a medias y abajo del todo.
   const navQuieto = async n => {
     for (const s of ['0', '150', '1e6']) {
-      await clic('[data-n=ini]'); await js(`(scrollTo(0,${s}),document.querySelector('#panel').scrollTop=${s})`); await pausa(100); const y = await js(sitioNav), ys = [], altos = new Set();
+      await clic('[data-n=ini]'); await js(`(scrollTo(0,${s}),document.body.scrollTop=${s},document.querySelector('#panel').scrollTop=${s})`); await pausa(100); const y = await js(sitioNav), ys = [], altos = new Set();
       for (let i = 0; i < n; i++) { await clic('[data-n="1"]'); await pausa(30); ys.push(await js(sitioNav)); altos.add(await js(`document.querySelector('#ficha').offsetHeight`)); }
       if (s === '0' && altos.size < 2) throw new Error('La prueba no vale: la explicación no cambia de tamaño');
       // Abajo del todo la página puede crecer, pero el botón no puede moverse.
@@ -76,7 +80,7 @@ try {
     await clic('[data-n="-1"]'); await clic('[data-n="-1"]'); igual(await h1(), 'Repasando: 4… Cc6', 'repaso'); igual(await js(activo), false, 'tablero parado'); igual(await mat(), [[2, '+8'], [2, '']], 'material al repasar'); await pausa(300); await foto('repaso');
     igual(await js(`document.querySelector('#deshaz').disabled`), true, 'deshacer parado');
     await clic('[data-n=ini]'); igual(await h1(), 'Repasando: posición inicial', 'inicio');
-    igual(await js(`(()=>{const r=document.documentElement;document.querySelector('#lista').innerHTML='<b class="pri"></b>';r.classList.add('abajo');const c=getComputedStyle(r).backgroundColor;r.classList.remove('abajo');document.querySelector('#lista').innerHTML='';return c})()`), 'rgb(244, 244, 239)', 'jugando, por abajo asoma claro aunque la lista oculta tenga su botón'); igual(await mat(), [[0, ''], [0, '']], 'material al inicio'); igual(await js(sitioNav), y, 'sitio de los botones');
+    igual(await js(`(()=>{const l=document.querySelector('#lista');l.innerHTML='<b class="pri"></b>';const c=getComputedStyle(document.body).getPropertyValue('--bajo');l.innerHTML='';return c})()`), '', 'jugando, por abajo asoma claro aunque la lista oculta tenga su botón'); igual(await mat(), [[0, ''], [0, '']], 'material al inicio'); igual(await js(sitioNav), y, 'sitio de los botones');
     for (let i = 0; i < 10; i++) await clic('[data-n="1"]'); igual(await h1(), 'Te toca', 'vuelta con ▶'); igual(await js(activo), true, 'tablero vivo');
     await clic('.jugadas button[data-i="2"]'); igual(await h1(), 'Repasando: 2. exd5', 'tocar jugada'); await toca(await punto('e4')); await pausa(100); igual(await h1(), 'Te toca', 'vuelta tocando el tablero');
     // Repasar mientras Maia piensa: su jugada entra, pero no te saca de donde estabas.
