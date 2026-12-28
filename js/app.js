@@ -65,6 +65,7 @@ async function despierta(si) {
   if (vela && !vela.released) return;
   try { const v = await navigator.wakeLock.request('screen'); if (velar) vela = v; else v.release(); } catch {} // si no se puede, se juega igual
 }
+addEventListener('gesturestart', e => e.preventDefault(), { passive: false }); // el pellizco del iPhone, por si touch-action no basta
 // El teclado del iPhone puede dejar la página corrida al cerrarse; en el móvil está quieta (ver css/app.css) y con el dedo no se podría devolver a su sitio.
 addEventListener('focusout', () => setTimeout(() => { if (getComputedStyle(document.documentElement).overflowY === 'hidden' && !document.activeElement?.matches('input')) scrollTo(0, 0); }, 50));
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (velar) despierta(true); toque(); });

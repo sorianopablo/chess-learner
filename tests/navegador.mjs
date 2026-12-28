@@ -49,8 +49,12 @@ try {
       const mal = await js(`(async()=>{const ve=s=>[...document.querySelectorAll(s)].find(x=>x.getClientRects().length),T={Jugar:'Nueva partida',Partidas:'Tus partidas','Acerca de':'Acerca de'},mal=[];document.querySelector('[data-ir=${ir}]').click();for(const t=performance.now();performance.now()-t<250;){await new Promise(requestAnimationFrame);const p=ve('nav .aqui')?.innerText,h=ve('h1')?.innerText.replace(/\\s+/g,' ');if(T[p]!==h||(p==='Jugar'&&!(ve('.cab svg')?.getBoundingClientRect().width>80)))mal.push(p+' / '+h)}if(ve('nav .aqui')?.dataset.ir!=='${ir}')mal.push('no llega');return mal.join()})()`);
       if (mal) throw new Error(`Al ir a ${ir} asoma otra cosa: ${mal}`);
     }
-    // Tocar dos veces no amplía: ningún elemento deja el gesto en manos del navegador.
-    const zoom = await js(`[...document.querySelectorAll('body,body *')].filter(e=>getComputedStyle(e).touchAction==='auto').length`); if (zoom) throw new Error('Se puede ampliar tocando dos veces: ' + zoom);
+    // Ni tocar dos veces ni pellizcar amplían: ningún elemento deja esos gestos en manos del navegador.
+    const zoom = await js(`[...document.querySelectorAll('body,body *')].filter(e=>/auto|manipulation|pinch/.test(getComputedStyle(e).touchAction)).length`); if (zoom) throw new Error('Se puede ampliar: ' + zoom);
+    const dedos = (type, touchPoints = []) => cdp('Input.dispatchTouchEvent', { type, touchPoints }), pellizca = async () => { const p = i => [{ x: 175 - i * 10, y: 300, id: 0 }, { x: 215 + i * 10, y: 300, id: 1 }]; await dedos('touchStart', p(0)); for (let i = 1; i <= 12; i++) { await dedos('touchMove', p(i)); await pausa(16); } await dedos('touchEnd'); await pausa(200); return js(`visualViewport.scale`); };
+    const escala = await pellizca(); if (escala !== 1) throw new Error('Pellizcar amplía: ' + escala);
+    await js(`document.head.insertAdjacentHTML('beforeend','<style id="suelta">*{touch-action:auto!important}</style>')`); if (await pellizca() <= 1) throw new Error('La prueba no vale: sin el freno tampoco amplía'); await js(`document.querySelector('#suelta').remove()`); await cdp('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+    if (await js(`dispatchEvent(new Event('gesturestart',{cancelable:true}))`)) throw new Error('El pellizco del iPhone no se frena');
     await js(`navigator.serviceWorker.ready.then(()=>1)`); await abre(); await foto('acerca');
     const propios = await js(`[...document.querySelectorAll('.texto a')].map(a=>a.href).filter(h=>h.startsWith(location.origin))`); if (propios.length < 6) throw new Error('Faltan licencias: ' + propios);
     const mira = async () => { for (const u of propios) { const [ok, tipo, n] = await js(`fetch('${u}').then(async r=>[r.ok,r.headers.get('content-type'),(await r.text()).length])`); if (!ok || !tipo.startsWith('text/plain') || n < 200) throw new Error(`${u}: ${ok} ${tipo} ${n}`); } };
