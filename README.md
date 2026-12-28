@@ -44,7 +44,7 @@ Las etiquetas usan los umbrales publicados por chess.com sobre la curva de proba
 | Piezas «cburnett», de Colin M. L. Burnett | GPL-2.0 o posterior |
 | Archivo, letra variable de Omnibus-Type (latín, de `@fontsource-variable/archivo` 6.0.1) | OFL-1.1 |
 
-Los avisos completos están en la pantalla [Acerca de](acerca/index.html) y junto a cada componente.
+Los avisos completos están en la pantalla [Acerca de](index.html) y junto a cada componente.
 
 ## Licencia
 Copyright © 2026 sorianopablo. [AGPL-3.0](LICENSE.txt), sin garantía. Si publicas una versión modificada, ofrece también su código.

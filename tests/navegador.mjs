@@ -25,7 +25,7 @@ try {
   if (!await js(`document.fonts.load('700 17px Archivo').then(l=>l.length>0)`)) throw new Error('Falta la letra');
   if (await js(`(()=>{const r=document.querySelector('#empieza').getBoundingClientRect();return r.top<0||r.bottom>innerHeight+.5})()`)) throw new Error('El botón de empezar no está a la vista');
   // Cambiar de modo no rehace la pantalla: la cabecera, los colores y el botón son los mismos elementos.
-  await js(`window.fijos=[...document.querySelectorAll('.cab img, .colores, #empieza')]`); const elo = await js(`document.querySelector('#elo').value`);
+  await js(`window.fijos=[...document.querySelectorAll('.cab svg, .colores, #empieza')]`); const elo = await js(`document.querySelector('#elo').value`);
   for (const [m, sale, boton] of [['mesa', '#rival', 'Empezar partida'], ['lejos', '#yo', 'Crear partida'], ['maia', '#elo', 'Empezar partida']]) { await clic(`[data-modo=${m}]`); if (!await js(`!!document.querySelector('${sale}')&&document.querySelector('#empieza').innerText==='${boton}'&&fijos.length===3&&fijos.every(x=>x.isConnected)`)) throw new Error('Al cambiar de modo se rehace la pantalla: ' + m); }
   if (await js(`document.querySelector('#elo').value`) !== elo) throw new Error('Cambiar de modo pierde el nivel elegido');
   // Elegir solo pinta de amarillo: ni las opciones, ni los colores, ni las pestañas cambian de sitio o de tamaño.
@@ -42,13 +42,24 @@ try {
   const toca = async p => { await raton('mousePressed', p); await raton('mouseReleased', p); };
   if (modo === 'acerca') {
     // Cada enlace propio responde, y la pantalla y las licencias abren también sin conexión.
-    const abre = async () => { await clic('nav a[href="acerca/"]'); await hasta(`document.readyState==='complete'&&!!document.querySelector('.texto dl')`, 10); };
+    const abre = async () => { await clic('[data-ir=acerca]'); await hasta(`!document.querySelector('#sobre').hidden&&document.querySelector('main').hidden&&location.hash==='#acerca'`, 5); }, jugar = async () => { await clic('[data-ir=jugar]'); await hasta(`!!document.querySelector('main:not([hidden]) #empieza')&&!location.hash`, 5); };
+    // Cambiar de pestaña no recarga nada ni enseña una pantalla a medias: en cada fotograma, la pestaña marcada y lo que se ve son lo mismo.
+    await js(`window.misma=1`);
+    for (const ir of ['partidas', 'jugar', 'acerca', 'partidas', 'acerca', 'jugar']) {
+      const mal = await js(`(async()=>{const ve=s=>[...document.querySelectorAll(s)].find(x=>x.getClientRects().length),T={Jugar:'Nueva partida',Partidas:'Tus partidas','Acerca de':'Acerca de'},mal=[];document.querySelector('[data-ir=${ir}]').click();for(const t=performance.now();performance.now()-t<250;){await new Promise(requestAnimationFrame);const p=ve('nav .aqui')?.innerText,h=ve('h1')?.innerText.replace(/\\s+/g,' ');if(T[p]!==h||(p==='Jugar'&&!(ve('.cab svg')?.getBoundingClientRect().width>80)))mal.push(p+' / '+h)}if(ve('nav .aqui')?.dataset.ir!=='${ir}')mal.push('no llega');return mal.join()})()`);
+      if (mal) throw new Error(`Al ir a ${ir} asoma otra cosa: ${mal}`);
+    }
+    // Tocar dos veces no amplía: ningún elemento deja el gesto en manos del navegador.
+    const zoom = await js(`[...document.querySelectorAll('body,body *')].filter(e=>getComputedStyle(e).touchAction==='auto').length`); if (zoom) throw new Error('Se puede ampliar tocando dos veces: ' + zoom);
     await js(`navigator.serviceWorker.ready.then(()=>1)`); await abre(); await foto('acerca');
     const propios = await js(`[...document.querySelectorAll('.texto a')].map(a=>a.href).filter(h=>h.startsWith(location.origin))`); if (propios.length < 6) throw new Error('Faltan licencias: ' + propios);
     const mira = async () => { for (const u of propios) { const [ok, tipo, n] = await js(`fetch('${u}').then(async r=>[r.ok,r.headers.get('content-type'),(await r.text()).length])`); if (!ok || !tipo.startsWith('text/plain') || n < 200) throw new Error(`${u}: ${ok} ${tipo} ${n}`); } };
-    await mira(); if (await js(`document.documentElement.scrollWidth>innerWidth`)) throw new Error('Se sale de ancho');
-    await clic('nav a'); await hasta(`!!document.querySelector('#empieza')`, 20);
-    if (!WEB) { srv.kill(); await pausa(300); await abre(); await mira(); await clic('nav a'); await hasta(`!!document.querySelector('#empieza')`, 20); }
+    await mira(); if (await js(`Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)>innerWidth`)) throw new Error('Se sale de ancho');
+    await jugar(); if (await js(`window.misma`) !== 1) throw new Error('Cambiar de pestaña recarga la app');
+    // La dirección de siempre lleva a la misma pantalla, y al volver de leer una licencia se sigue en ella.
+    const enAcerca = `document.readyState==='complete'&&location.hash==='#acerca'&&document.querySelector('#sobre')?.hidden===false&&document.querySelector('header').getBoundingClientRect().top===0`;
+    await js(`location.href='acerca/'`); await hasta(enAcerca, 10); await js(`location.href='LICENSE.txt'`); await hasta(`location.pathname.endsWith('LICENSE.txt')`, 10); await js(`history.back()`); await hasta(enAcerca, 10); await jugar();
+    if (!WEB) { srv.kill(); await pausa(300); await js(`location.reload()`); await pausa(300); await hasta(`!!document.querySelector('#empieza')`, 20); await abre(); await mira(); await js(`location.href='acerca/'`); await pausa(300); await hasta(enAcerca, 10); await jugar(); }
     if (errores.length) throw new Error('Errores en consola:\n' + errores.join('\n')); console.log('ACERCA BIEN', propios.length, 'licencias'); throw 0;
   }
   const sitioNav = `Math.round(document.querySelector('[data-n="1"]').getBoundingClientRect().top)`;

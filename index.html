@@ -13,14 +13,27 @@
 <link rel="apple-touch-icon" href="img/icono-180.png?v=3">
 <link rel="preload" href="vendor/archivo/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
+<!-- Todos a la vez, y no uno detrás de otro según se van descubriendo -->
+<link rel="modulepreload" href="js/app.js">
+<link rel="modulepreload" href="js/tablero.js">
+<link rel="modulepreload" href="js/motor.js">
+<link rel="modulepreload" href="js/rival.js">
+<link rel="modulepreload" href="js/almacen.js">
+<link rel="modulepreload" href="js/analisis.js">
+<link rel="modulepreload" href="js/explica.js">
+<link rel="modulepreload" href="js/nivel.js">
+<link rel="modulepreload" href="js/compartir.js">
+<link rel="modulepreload" href="js/lejos.js">
+<link rel="modulepreload" href="js/copia.js">
+<link rel="modulepreload" href="vendor/chess.js">
 </head>
 <body>
 <header><div>
   <strong>Chess Learner</strong>
-  <nav><button data-ir="jugar">Jugar</button><button data-ir="partidas">Partidas</button><a href="acerca/">Acerca de</a></nav>
+  <nav><button data-ir="jugar">Jugar</button><button data-ir="partidas">Partidas</button><button data-ir="acerca">Acerca de</button></nav>
 </div></header>
 <main>
-  <section id="mesa">
+  <section id="mesa" hidden>
     <div class="jugador" id="arriba"></div>
     <div id="fila"><div id="barra" role="img" hidden><i></i></div><div id="tablero" aria-label="Tablero de ajedrez"></div></div>
     <div class="jugador" id="abajo"></div>
@@ -28,6 +41,41 @@
   <aside id="panel"></aside>
   <section id="lista" hidden></section>
 </main>
+<article class="texto" id="sobre" hidden>
+  <h1>Acerca de</h1>
+  <p>Una app para aprender ajedrez jugando y revisando tus partidas. Es un proyecto personal, gratuito y sin publicidad.</p>
+
+  <h2>Código y licencia</h2>
+  <p>Copyright © 2026 sorianopablo. Es software libre: puedes usarlo, estudiarlo, modificarlo y compartirlo según la <a href="LICENSE.txt">GNU Affero General Public License, versión 3</a>.</p>
+  <p><a href="https://github.com/sorianopablo/chess-learner">Ver y descargar el código fuente</a></p>
+  <p>Se ofrece tal cual, <b>sin ninguna garantía</b>, en la medida en que lo permita la ley.</p>
+
+  <h2>Con el trabajo de</h2>
+  <dl>
+    <dt>Stockfish.js 19.0.2: analiza las partidas</dt>
+    <dd>© 2026 Chess.com, LLC. Basado en Stockfish, de T. Romstad, M. Costalba, J. Kiiski, G. Linscott y otros colaboradores. Redes de Chris Bao.<br>
+    <a href="vendor/stockfish/Copying.txt">GPL-3.0</a> · <a href="https://github.com/nmrugg/stockfish.js/tree/v19.0.2">Código de esta versión</a> · <a href="https://github.com/official-stockfish/Stockfish">Stockfish original</a></dd>
+    <dt>Maia-3: el rival</dt>
+    <dd>De los autores de Maia-3, CSSLab, Universidad de Toronto. Versión web © 2026 Geoffrey Plitt, sin las anotaciones de tipos.<br>
+    <a href="vendor/maia/LICENSE.txt">AGPL-3.0</a> · <a href="vendor/maia/NOTICE.txt">Avisos y cambios</a> · <a href="https://github.com/GeoffreyPlitt/maia3-web/tree/31a2af7">Código de la versión web</a> · <a href="https://github.com/CSSLab/maia3">Maia-3 original</a></dd>
+    <dt>chess.js 1.4.0: las reglas</dt>
+    <dd>© 2025 Jeff Hlywa.<br><a href="vendor/chess.LICENSE.txt">BSD-2-Clause</a> · <a href="https://github.com/jhlywa/chess.js/tree/v1.4.0">Código</a></dd>
+    <dt>Dibujos de las piezas</dt>
+    <dd>De Colin M. L. Burnett («cburnett»).<br><a href="img/piezas/LICENCIA.txt">GPL-2.0 o posterior</a> · <a href="https://github.com/lichess-org/lila/tree/master/public/piece/cburnett">Origen</a></dd>
+    <dt>Archivo: la letra</dt>
+    <dd>© 2020 The Archivo Project Authors (Omnibus-Type).<br><a href="vendor/archivo/OFL.txt">OFL-1.1</a> · <a href="https://github.com/Omnibus-Type/Archivo">Origen</a></dd>
+    <dt>Nombres de las aperturas</dt>
+    <dd>De Lichess, en dominio público (CC0).<br><a href="https://github.com/lichess-org/chess-openings">Origen</a></dd>
+  </dl>
+
+  <h2>Privacidad</h2>
+  <p>No hay cuentas, cookies ni estadísticas. Tus partidas se guardan solo en este dispositivo y el análisis se hace en él. Si borras la app o los datos del navegador, se pierden: antes, guarda una copia desde «Partidas». La copia es un archivo tuyo que no pasa por ningún servidor; no la compartas, porque quien la tenga puede seguir tus partidas a distancia. Si envías una partida a alguien, las jugadas y los nombres van dentro del propio enlace, no en un servidor.</p>
+  <p>Si juegas con alguien y cada uno está en su móvil, las jugadas y los nombres que pongáis pasan por un servicio alojado en Cloudflare. Se borran de allí a los 30 días sin movimiento; la copia de cada móvil se queda.</p>
+  <p>La web está alojada en Cloudflare, que recibe tu dirección IP al abrirla, como cualquier alojamiento.</p>
+
+  <p class="suave">Proyecto independiente, sin relación con Chess.com, Lichess, Stockfish ni la Universidad de Toronto. Las etiquetas de las jugadas son orientativas y pueden no coincidir con las de otras webs.</p>
+</article>
+<svg hidden><defs><g id="caballo"><g transform="translate(-10 28) scale(.91)" stroke="#1b1c1d" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"><path d="M392,420 L368,248 L484,50Q470.9 138.5 530,150Q484.9 218.4 522,266Q467.9 293.1 484,352Q428 362 392 404Z" fill="#fff" /><path d="M368,248L530,150" stroke-width="11"/><path d="M284.5 120.4Q304.5 92.3 357.9 103.6Q334.4 128.5 320.5 135.7Q351.7 114.4 401.2 147Q367.4 163.3 350.4 165.3Q385.7 154 425.3 204.1Q389.5 211.2 373.4 209.5Q407 206.4 435 269.1Q402.3 270.8 388.8 268.4Q419.1 270.5 436.4 344Q407.3 343.7 395.8 342.4" fill="#fff" /><path d="M250 122 C258 92 280 66 312 50 C312 82 302 108 280 128Z" fill="#fff" /><path d="M258 118 C234 114 212 124 198 144 C190 156 184 164 176 174 C158 194 138 210 118 232 C104 230 92 238 90 254 C82 268 80 290 92 304 C98 310 106 308 110 300 C120 292 132 290 146 286 C172 280 194 272 214 258 C208 288 184 312 154 324 C142 330 142 344 156 348 C200 352 244 330 266 292 C276 340 176 352 158 424 L394 424 C408 214 350 116 258 118Z" fill="#fff" /><path d="M208 276 C178 298 142 322 98 342 C84 350 72 350 58 344 C74 340 84 332 94 324 C132 298 168 280 208 262Z" fill="#c0261b" stroke-width="10"/><path d="M120 288 C122 300 126 310 134 318 C140 308 146 296 148 282Z" fill="#fff" stroke-width="8"/><path d="M204 140 C200 102 214 66 246 34 C258 66 258 98 242 126Z" fill="#fff" /><path d="M162 213 C184 206 206 195 228 178 C231 194 224 208 210 215 C194 222 176 221 162 213Z" fill="#1b1c1d" stroke-width="4"/><ellipse cx="207" cy="203" rx="5" ry="8.5" transform="rotate(18 207 203)" fill="#fff" stroke="none"/><path d="M106 258 C110 250 120 250 124 258" fill="none" stroke-width="8"/><path d="M370,262 L370,262 L538,82Q484.8 182.9 530,216Q475 264.8 510,316Q448.4 324.3 454,386Q408 378 373 400Q387 330 370,262Z" fill="#fff" /><path d="M370,262L530,216" stroke-width="11"/><path d="M370,262L510,316" stroke-width="11"/><rect x="130" y="424" width="290" height="38" rx="7" fill="#fff"/></g></g></defs></svg>
 <div id="aviso" role="status"></div>
 <script>
 // Si falta un archivo (por ejemplo, justo mientras se publica una versión), vuelve a intentarlo solo, hasta 5 veces.
