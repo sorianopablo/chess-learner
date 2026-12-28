@@ -11,6 +11,7 @@ async function op(almacen, modo, f) {
   return new Promise((si, no) => { const t = db.transaction(almacen, modo), r = f(t.objectStore(almacen)); t.oncomplete = () => si(r.result); t.onerror = t.onabort = () => no(t.error); });
 }
 export const guarda = p => op('partidas', 'readwrite', s => s.put(p));
+export const guardaVarias = ps => op('partidas', 'readwrite', s => { let r = {}; for (const p of ps) r = s.put(p); return r; }); // todas o ninguna
 export const borra = id => op('partidas', 'readwrite', s => s.delete(id));
 export const lee = id => op('partidas', 'readonly', s => s.get(id));
 export const todas = async () => (await op('partidas', 'readonly', s => s.getAll())).sort((a, b) => b.id - a.id);

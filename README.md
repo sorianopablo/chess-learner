@@ -4,7 +4,7 @@ App web para aprender ajedrez: juegas contra un rival de nivel humano ajustable 
 
 - Web: https://chess-learner.pages.dev
 - Abrir en local: `./abrir` (con `--movil`, también desde el iPhone en la misma WiFi).
-- Pruebas: `node --test tests/*.test.mjs` y `node tests/navegador.mjs <carpeta> [movil|extras|ahogado|acerca|repaso|nivel|mesa]` (usa Chrome). Partida entre dos móviles: `node tests/lejos.mjs <carpeta>`; para jugarla en local, `node tests/servicio.mjs 8377`.
+- Pruebas: `node --test tests/*.test.mjs` y `node tests/navegador.mjs <carpeta> [movil|extras|ahogado|acerca|repaso|nivel|mesa|copia]` (usa Chrome). Partida entre dos móviles: `node tests/lejos.mjs <carpeta>`; para jugarla en local, `node tests/servicio.mjs 8377`.
 
 ## Cómo está hecho
 Sin dependencias ni compilación: HTML, CSS y módulos JS.
@@ -22,6 +22,7 @@ Sin dependencias ni compilación: HTML, CSS y módulos JS.
 | `js/lejos.js` | Reglas de la partida entre dos móviles, comunes a la app y al servicio |
 | `functions/api/partida/` | Servicio de esas partidas: Cloudflare Pages Functions con una base D1 enlazada como `DB` |
 | `js/almacen.js` | Partidas en IndexedDB |
+| `js/copia.js` | Copia de seguridad del historial en un archivo |
 
 Las etiquetas usan los umbrales publicados por chess.com sobre la curva de probabilidad de Lichess, así que se parecen a las de chess.com pero no son idénticas. «Brillante», «Genial» y «Ocasión perdida» son reglas propias: chess.com no publica las suyas.
 
@@ -30,7 +31,7 @@ Las etiquetas usan los umbrales publicados por chess.com sobre la curva de proba
 
 ## Al cambiar cosas
 - Si cambias algo de `vendor/` o las piezas, sube el número de `CACHE` en `sw.js`.
-- Si cambia el formato de las partidas guardadas, sube `VERSION` en `js/almacen.js` y migra las antiguas.
+- Si cambia el formato de las partidas guardadas, sube `VERSION` en `js/almacen.js` y migra las antiguas. Si las partidas tienen un campo nuevo, añádelo también en `js/copia.js`: al recuperar una copia solo pasan los que conoce.
 
 ## Componentes de terceros
 | Qué | Licencia |

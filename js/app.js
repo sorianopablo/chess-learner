@@ -8,6 +8,7 @@ import { explica, sanEs } from './explica.js';
 import { NIVELES, MINIMO, nivelDe, redondea, estima } from './nivel.js';
 import { motivoPara, codifica, descifra } from './compartir.js';
 import { finDe, pendiente } from './lejos.js';
+import { empaqueta, desempaqueta, faltan } from './copia.js';
 
 const $ = s => document.querySelector(s), panel = $('#panel');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -66,8 +67,10 @@ function preguntaNivel() {
     <div class="niveles">${NIVELES.map((n, i) => `<button data-nivel="${n.tipico}">${n.nombre}<small>${NIVELES[i + 1] ? `${n.desde} a ${NIVELES[i + 1].desde - 50}` : `${n.desde} o más`}</small></button>`).join('')}</div>
     <div><div class="elo"><label for="mielo">Tu Elo</label><output></output></div><input id="mielo" type="range" min="600" max="2200" step="50"></div>
     <button class="principal" id="guardanivel">Guardar</button>
-    <p class="suave">Es el Elo de Lichess, que suele salir algo más alto que el de chess.com. Se guarda solo en este dispositivo.</p>`;
+    <p class="suave">Es el Elo de Lichess, que suele salir algo más alto que el de chess.com. Se guarda solo en este dispositivo.</p>
+    <button id="yajugaba">Ya he jugado antes: recuperar copia</button>`;
   const pinta = () => { panel.querySelector('output').textContent = $('#mielo').value = v; panel.querySelectorAll('[data-nivel]').forEach(b => b.classList.toggle('si', +b.dataset.nivel === nivelDe(v).tipico)); };
+  $('#yajugaba').onclick = recupera;
   pinta(); $('#mielo').oninput = e => { v = +e.target.value; pinta(); };
   panel.querySelectorAll('[data-nivel]').forEach(b => b.onclick = () => { v = +b.dataset.nivel; pinta(); });
   $('#guardanivel').onclick = () => { miElo = v; bd.ajuste('miElo', v).catch(() => {}); nueva(); };
@@ -197,8 +200,9 @@ async function leToca() {
 // ---------- Partidas ----------
 async function partidas() {
   pantalla('partidas'); const L = $('#lista'), ps = await bd.todas(); if (vista !== 'partidas') return;
-  L.innerHTML = '<h1>Tus partidas</h1><div class="botones"><button id="nueva">Nueva partida</button><button id="pega">Pegar enlace de partida</button></div>' + (ps.length ? '' : '<p class="suave">Aún no hay ninguna. Cuando juegues, se guardarán aquí solas.</p>');
-  $('#nueva').onclick = nueva;
+  L.innerHTML = '<h1>Tus partidas</h1><div class="botones"><button id="nueva">Nueva partida</button><button id="pega">Pegar enlace de partida</button></div>' + (ps.length ? '' : '<p class="suave">Aún no hay ninguna. Cuando juegues, se guardarán aquí solas.</p>')
+    + `<div class="copia"><p class="suave">Tus partidas solo están en este dispositivo. Si vas a borrar la app o a cambiar de móvil, guarda antes una copia.</p><div class="botones"><button id="copia" ${ps.length ? '' : 'disabled'}>Guardar copia</button><button id="recupera">Recuperar copia</button></div></div>`;
+  $('#nueva').onclick = nueva; $('#copia').onclick = () => copia(ps); $('#recupera').onclick = recupera;
   $('#pega').onclick = async () => { let t; try { t = await navigator.clipboard.readText(); } catch { return avisa('El navegador no deja pegar aquí'); } if (!await importa(t) && !await invitacion(t)) avisa('Lo que has copiado no es un enlace de partida'); };
   for (const p of ps) {
     const viva = p.resultado === '*', t = viva ? 'A medias' : titulo(p), d = document.createElement('div'); d.className = 'partida';
@@ -207,8 +211,34 @@ async function partidas() {
     const [abre, borra] = d.children;
     abre.onclick = () => { P = p; viva ? sigue() : revisa(p); };
     borra.onclick = async () => { if (!borra.dataset.s) { borra.dataset.s = 1; borra.textContent = '¿Borrar?'; setTimeout(() => { delete borra.dataset.s; borra.textContent = '✕'; }, 3000); return; } await bd.borra(p.id); partidas(); };
-    L.append(d);
+    L.insertBefore(d, L.querySelector('.copia'));
   }
+}
+// La copia es un archivo: en el móvil se elige dónde dejarlo (Archivos, un mensaje…) y en el ordenador va a Descargas.
+async function copia(ps) { // sin esperas antes de compartir: el móvil solo deja hacerlo justo al tocar
+  const d = new Date(), dia = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-');
+  const f = new File([empaqueta(ps, { miElo, elige }, d)], `ajedrez-copia-${dia}.json`, { type: 'application/json' }), n = ps.length === 1 ? '1 partida' : `${ps.length} partidas`;
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return avisa(`Copia hecha: ${n}`); } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  avisa(`Copia descargada: ${n}`);
+}
+function recupera() {
+  $('#archivo')?.remove(); const i = document.createElement('input'); i.type = 'file'; i.id = 'archivo'; i.accept = '.json,application/json'; i.hidden = true; document.body.append(i); // en el iPhone tiene que estar en la página
+  i.onchange = async () => {
+    const f = i.files[0]; i.remove(); if (!f) return;
+    avisa('Recuperando…'); await pausa(50);
+    try {
+      const c = desempaqueta(await f.text()); if (c.error) return avisa(c.error);
+      const mias = await bd.todas(), nuevas = faltan(mias, c.partidas); await bd.guardaVarias(nuevas);
+      if (miElo === null || !mias.length) { // al estrenar la app mandan los ajustes de la copia; si ya la usabas, los tuyos
+        if (c.ajustes.elige) bd.ajuste('elige', elige = { ...elige, ...c.ajustes.elige }).catch(() => {});
+        if (c.ajustes.miElo) bd.ajuste('miElo', miElo = c.ajustes.miElo).catch(() => {});
+      }
+      nuevas.filter(p => p.sala).forEach(remata); await partidas();
+      avisa((nuevas.length ? nuevas.length === 1 ? 'Recuperada 1 partida' : `Recuperadas ${nuevas.length} partidas` : 'No había ninguna partida que recuperar') + (c.malas ? `. ${c.malas} no se han podido leer` : ''));
+    } catch (e) { console.error(e); avisa('No se ha podido recuperar: ' + e.message); }
+  };
+  i.click();
 }
 
 // ---------- Enviar y recibir una partida ----------

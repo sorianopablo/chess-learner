@@ -1,0 +1,53 @@
+// Copia de seguridad: todas las partidas y los ajustes en un archivo, para llevarlos a otro móvil o recuperarlos al reinstalar. Sin interfaz: se prueba con node.
+import { Chess } from '../vendor/chess.js';
+import { limita, redondea } from './nivel.js';
+const FORMATO = 1, ID = /^[\w-]{22}$/, UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
+const corto = (x, n) => (typeof x === 'string' ? x.slice(0, n) : ''), entero = x => Number.isSafeInteger(x) && x >= 0;
+
+export const empaqueta = (partidas, ajustes, fecha = new Date()) => JSON.stringify({ app: 'chess-learner', formato: FORMATO, fecha: fecha.toISOString(), ajustes, partidas });
+
+// Si el análisis no vale se descarta sin más: la app lo vuelve a hacer al abrir la revisión.
+function analisis(a, n) {
+  const vale = e => e && (['mate', 'tablas'].includes(e.fin) || Number.isFinite(e.cp) || Number.isInteger(e.mate)) && (e.w2 === undefined || Number.isFinite(e.w2)) && Array.isArray(e.pv) && e.pv.every(u => UCI.test(u));
+  if (a?.v !== 1 || !Array.isArray(a.evals) || a.evals.length !== n + 1 || !a.evals.every(vale)) return null;
+  const pr = a.precision, bien = pr && ['w', 'b'].every(c => pr[c] === null || Number.isFinite(pr[c]));
+  return { v: 1, evals: a.evals, ...(bien && { precision: { w: pr.w, b: pr.b } }) };
+}
+const sala = s => s && ID.test(s.id) && ID.test(s.clave) && entero(s.v) && entero(s.n) ? { id: s.id, clave: s.clave, v: s.v, n: s.n, lista: !!s.lista, tablas: ['mia', 'suya'].includes(s.tablas) ? s.tablas : null, siguiente: ID.test(s.siguiente) ? s.siguiente : null, ...(s.perdida && { perdida: true }) } : null;
+
+// El archivo viene de fuera: solo pasan los campos conocidos, y las jugadas se rehacen una a una. Devuelve null si la partida no vale.
+function partida(p) {
+  try {
+    if (!entero(p.id) || !p.id || !['w', 'b'].includes(p.color) || !['*', '1-0', '0-1', '1/2-1/2'].includes(p.resultado) || !Array.isArray(p.sans) || p.sans.length > 1200) return null;
+    const r = { id: p.id, v: 1 }, g = new Chess();
+    if (p.tipo === undefined) { if (!Number.isInteger(p.elo)) return null; r.elo = limita(p.elo); }
+    else if (p.tipo === 'mesa' || p.tipo === 'lejos') Object.assign(r, { tipo: p.tipo, rival: corto(p.rival, 20), yo: corto(p.yo, 20) });
+    else return null;
+    if (p.tipo === 'lejos' && !(r.sala = sala(p.sala))) return null;
+    p.sans.forEach(s => g.move(s));
+    Object.assign(r, { color: p.color, sans: g.history(), resultado: p.resultado, motivo: corto(p.motivo, 60) });
+    if (entero(p.deshechas)) r.deshechas = p.deshechas;
+    const a = analisis(p.analisis, p.sans.length); if (a) r.analisis = a;
+    return r;
+  } catch { return null; }
+}
+function ajustes(a) {
+  const e = a?.elige, r = {};
+  if (Number.isInteger(a?.miElo)) r.miElo = limita(a.miElo);
+  if (e && typeof e === 'object') r.elige = { ...(Number.isInteger(e.elo) && { elo: redondea(e.elo) }), ...(['w', 'azar', 'b'].includes(e.color) && { color: e.color }), ...(['maia', 'mesa', 'lejos'].includes(e.modo) && { modo: e.modo }), rival: corto(e.rival, 20), yo: corto(e.yo, 20) };
+  return r;
+}
+// Devuelve { partidas, ajustes, malas } (malas: cuántas no se han podido leer) o { error }.
+export function desempaqueta(texto) {
+  let o; try { o = JSON.parse(texto); } catch {}
+  if (o?.app !== 'chess-learner' || !Array.isArray(o.partidas)) return { error: 'Ese archivo no es una copia de Chess Learner' };
+  if (!(o.formato <= FORMATO)) return { error: 'Esa copia es de una versión más nueva. Actualiza la app y vuelve a intentarlo.' };
+  const ps = o.partidas.map(partida), buenas = ps.filter(Boolean);
+  return { partidas: buenas, ajustes: ajustes(o.ajustes), malas: ps.length - buenas.length };
+}
+// De la copia solo entra lo que falta o lo que está más avanzado (acabada, más jugadas, analizada). Lo que ya hay nunca se pierde.
+const avance = p => [+(p.resultado !== '*'), p.sans.length, +!!p.analisis];
+export function faltan(mias, suyas) {
+  const hay = new Map(mias.map(p => [p.id, p]));
+  return suyas.filter(s => { const m = hay.get(s.id); if (!m) return true; const a = avance(s), b = avance(m), i = a.findIndex((x, k) => x !== b[k]); return i >= 0 && a[i] > b[i]; });
+}

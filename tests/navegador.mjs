@@ -1,7 +1,7 @@
-// Prueba de punta a punta en Chrome sin ventana. Uso: node tests/navegador.mjs <carpeta capturas> [movil|extras|ahogado|acerca|repaso|nivel|mesa]
+// Prueba de punta a punta en Chrome sin ventana. Uso: node tests/navegador.mjs <carpeta capturas> [movil|extras|ahogado|acerca|repaso|nivel|mesa|copia]
 // Con CARPETA=dist prueba el paquete; con WEB=https://… prueba la web publicada (sin la parte sin conexión).
 import { spawn } from 'child_process'; import { mkdtempSync, writeFileSync, rmSync } from 'fs'; import { tmpdir } from 'os'; import { join } from 'path';
-const [, , dir, modo] = process.argv, movil = modo === 'movil' || modo === 'acerca' || modo === 'repaso' || modo === 'mesa', WEB = process.env.WEB, ahogado = modo === 'ahogado', extras = modo === 'extras' || ahogado, P = { movil: 8391, extras: 8392, ahogado: 8393, acerca: 8394, repaso: 8395, nivel: 8396, mesa: 8397 }[modo] ?? 8390, D = P + 1000, casa = mkdtempSync(join(tmpdir(), 'cl-'));
+const [, , dir, modo] = process.argv, movil = modo === 'movil' || modo === 'acerca' || modo === 'repaso' || modo === 'mesa' || modo === 'copia', WEB = process.env.WEB, ahogado = modo === 'ahogado', extras = modo === 'extras' || ahogado, P = { movil: 8391, extras: 8392, ahogado: 8393, acerca: 8394, repaso: 8395, nivel: 8396, mesa: 8397, copia: 8398 }[modo] ?? 8390, D = P + 1000, casa = mkdtempSync(join(tmpdir(), 'cl-'));
 const srv = spawn('python', [new URL('../servidor.py', import.meta.url).pathname], { env: { ...process.env, PUERTO: P } });
 const ch = spawn('google-chrome-stable', ['--headless=new', `--remote-debugging-port=${D}`, `--user-data-dir=${casa}`, '--no-first-run', '--disable-extensions', 'about:blank'], { stdio: 'ignore' });
 const T0 = Date.now(), log = console.log; console.log = (...a) => log(((Date.now() - T0) / 1000).toFixed(1).padStart(6), ...a);
@@ -115,6 +115,31 @@ try {
     await clic('[data-ir=partidas]'); await hasta(`!!document.querySelector('.partida')`, 5); await foto('mesa-partidas'); if (!(await js(`document.querySelector('.partida').innerText`)).includes('contra Ana')) throw new Error('Lista mal');
     if (errores.length) throw new Error('consola: ' + errores.join()); console.log('MESA BIEN'); throw 0;
   }
+  if (modo === 'copia') {
+    // Guardar la copia, reinstalar (base vacía) y recuperarla: todo vuelve igual, sin duplicar ni pisar lo más avanzado.
+    const igual = (a, b, q) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${q}: ${JSON.stringify(a)} en vez de ${JSON.stringify(b)}`); };
+    const base = f => js(`new Promise(r=>{const q=indexedDB.open('chess-learner');q.onsuccess=()=>{const d=q.result,t=d.transaction(['partidas','ajustes'],'readwrite'),p=t.objectStore('partidas'),a=t.objectStore('ajustes');let x;(${f})(p,a,y=>x=y);t.oncomplete=()=>{d.close();r(x)}}})`);
+    const todo = () => base(`(p,a,di)=>{const o={};p.getAll().onsuccess=e=>o.p=e.target.result;a.get('miElo').onsuccess=e=>o.m=e.target.result;a.get('elige').onsuccess=e=>{o.e=e.target.result;di(o)}}`);
+    const dice = () => js(`document.querySelector('#aviso').innerText`), sube = async f => { const { result: { root } } = await cdp('DOM.getDocument'), { result: { nodeId } } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '#archivo' }); await cdp('DOM.setFileInputFiles', { nodeId, files: [f] }); await hasta(`!document.querySelector('#archivo')&&!/Recuperando/.test(document.querySelector('#aviso').innerText)`, 10); };
+    const evals = [{ cp: 20, w2: .5, d: 9, pv: ['e2e4'] }, { cp: 10, w2: .5, d: 9, pv: ['e7e5'] }, { cp: 25, w2: .5, d: 9, pv: ['g1f3'] }], ps = [
+      { id: 1766800000000, v: 1, elo: 1200, color: 'w', sans: ['e4', 'e5'], resultado: '1-0', motivo: 'Jaque mate', analisis: { v: 1, evals, precision: { w: 95.5, b: 90 } } },
+      { id: 1766900000000, v: 1, tipo: 'mesa', rival: 'Papá <b>', yo: 'Ana', color: 'b', sans: ['d4', 'd5', 'c4'], resultado: '0-1', motivo: 'Te has rendido' },
+      { id: 1767000000000, v: 1, elo: 950, color: 'w', sans: ['e4', 'c5'], resultado: '*', motivo: '' }];
+    await base(`(p,a)=>{for(const x of ${JSON.stringify(ps)})p.put(x);a.put({elo:1200,color:'b',modo:'mesa',rival:'Papá',yo:'Ana'},'elige')}`); await cdp('Page.reload'); await pausa(500); await hasta(`document.querySelectorAll('.jugadas button').length===2`, 20); await clic('[data-ir=partidas]'); await hasta(`document.querySelectorAll('.partida').length===3`, 5); await foto('copia-partidas'); const antes = await todo();
+    if (await js(`document.documentElement.scrollWidth>innerWidth`)) throw new Error('Se sale de ancho');
+    await js(`(()=>{navigator.canShare=()=>true;navigator.share=async d=>{const f=d.files[0];window.copia=[f.name,await f.text()]}})()`); await clic('#copia'); await hasta('!!window.copia', 5); await pausa(50); igual(await dice(), 'Copia hecha: 3 partidas', 'aviso al guardar');
+    const [nombre, texto] = await js('window.copia'), archivo = join(casa, nombre); if (!/^ajedrez-copia-\d{4}-\d\d-\d\d\.json$/.test(nombre)) throw new Error('Nombre: ' + nombre); writeFileSync(archivo, texto);
+    // Sin compartir (ordenador): se descarga el mismo archivo.
+    await js(`(()=>{navigator.canShare=undefined;const c=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){window.baja=[this.download,this.href]}})()`); await clic('#copia'); await pausa(50); igual([(await js('window.baja'))[0], await js(`fetch(window.baja[1]).then(r=>r.json()).then(o=>o.partidas.length)`)], [nombre, 3], 'descarga');
+    // App recién instalada: se puede recuperar desde la primera pantalla y no pregunta el nivel.
+    await base(`(p,a)=>{p.clear();a.clear()}`); await cdp('Page.reload'); await pausa(500); await hasta(`!!document.querySelector('#guardanivel')`, 20); await js(`document.querySelector('#yajugaba').scrollIntoView()`); await foto('copia-nueva'); await clic('#yajugaba'); await sube(archivo); igual(await dice(), 'Recuperadas 3 partidas', 'aviso al recuperar'); igual(await todo(), antes, 'todo vuelve igual'); igual(await js(`document.querySelectorAll('.partida').length`), 3, 'lista'); await pausa(300); await foto('copia-recuperada');
+    await clic('#lista #recupera'); await sube(archivo); igual(await dice(), 'No había ninguna partida que recuperar', 'el botón de la lista va justo después');
+    await clic('[data-ir=jugar]'); await hasta(`document.querySelector('#panel h1')?.innerText==='Te toca'`, 5); igual(await js(`document.querySelectorAll('.jugadas button').length`), 2, 'partida a medias');
+    // Repetir no duplica; lo que ya está más avanzado se queda; un archivo ajeno no toca nada.
+    await base(`p=>{p.delete(${ps[1].id});p.put({...${JSON.stringify(ps[2])},sans:['e4','c5','Nf3','d6']})}`); await clic('[data-ir=partidas]'); await clic('#lista #recupera'); await sube(archivo); igual(await dice(), 'Recuperada 1 partida', 'solo la que falta'); igual((await todo()).p.map(p => p.sans.length), [2, 3, 4], 'lo avanzado se queda');
+    await clic('#lista #recupera'); await sube(archivo); igual(await dice(), 'No había ninguna partida que recuperar', 'repetida'); writeFileSync(archivo, '{"a":1}'); await clic('#lista #recupera'); await sube(archivo); igual(await dice(), 'Ese archivo no es una copia de Chess Learner', 'ajeno'); igual((await todo()).p.length, 3, 'nada cambia');
+    if (errores.length) throw new Error('consola: ' + errores.join()); console.log('COPIA BIEN'); throw 0;
+  }
   if (modo === 'nivel') {
     const igual = (a, b, q) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${q}: ${JSON.stringify(a)} en vez de ${JSON.stringify(b)}`); };
     const activo = `document.querySelector('#tablero').classList.contains('activo')`, elo = () => js(`document.querySelector('#elo').value`), dice = () => js(`document.querySelector('#panel').innerText`);
@@ -142,7 +167,7 @@ try {
     await siembra(1, {}, 50); await recarga(); const e = +await elo(); if (e < 1500 || e > 1700) throw new Error('Nivel calculado raro: ' + e);
     if (!(await dice()).includes('Calculado con tus últimas 10 partidas') || await js(`!!document.querySelector('#cambianivel')`)) throw new Error('No dice que está calculado: ' + await dice());
     await foto('calculado'); await js(`(()=>{const x=document.querySelector('#elo');x.value=700;x.dispatchEvent(new Event('input'))})()`); igual(await js(`document.querySelector('#nivel').innerText`), 'Principiante · Más flojo que tú', 'rival a mano');
-    await clic('[data-ir=partidas]'); await hasta(`!!document.querySelector('.partida')`, 5); await clic('[data-ir=jugar]'); await hasta(`!!document.querySelector('#empieza')`, 5); igual(+await elo(), e, 'vuelve a proponer tu nivel');
+    await clic('[data-ir=partidas]'); await hasta(`!!document.querySelector('.partida')`, 5); await clic('[data-ir=jugar]'); await hasta(`!document.querySelector('#panel').hidden&&!!document.querySelector('#empieza')`, 5); igual(+await elo(), e, 'vuelve a proponer tu nivel');
     if (errores.length) throw new Error('consola: ' + errores.join()); console.log('NIVEL BIEN', e); throw 0;
   }
   if (extras) {
