@@ -65,7 +65,15 @@ async function despierta(si) {
   if (vela && !vela.released) return;
   try { const v = await navigator.wakeLock.request('screen'); if (velar) vela = v; else v.release(); } catch {} // si no se puede, se juega igual
 }
-addEventListener('gesturestart', e => e.preventDefault(), { passive: false }); // el pellizco del iPhone, por si touch-action no basta
+// Que nada amplíe la página. Al iPhone no le basta touch-action: el pellizco se frena aquí y, si se toca dos veces seguidas, el segundo toque se le quita al navegador y el clic lo da la app.
+addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
+{ let dedo = null, antes = -1e9, seguido = false;
+  addEventListener('touchstart', e => { const t = e.touches[0]; dedo = e.touches.length === 1 ? [t.clientX, t.clientY] : null; seguido = e.timeStamp - antes < 400; }, { passive: true });
+  addEventListener('touchend', e => {
+    const t = e.changedTouches[0], quieto = dedo && Math.hypot(t.clientX - dedo[0], t.clientY - dedo[1]) < 10, el = e.target; dedo = null; antes = quieto ? e.timeStamp : -1e9;
+    if (!quieto || !seguido || !e.cancelable || el.closest('input, label')) return;
+    e.preventDefault(); if (el.isConnected && !el.closest(':disabled')) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: t.clientX, clientY: t.clientY }));
+  }, { passive: false }); }
 // El teclado del iPhone puede dejar la página corrida al cerrarse; en el móvil está quieta (ver css/app.css) y con el dedo no se podría devolver a su sitio.
 addEventListener('focusout', () => setTimeout(() => { if (getComputedStyle(document.documentElement).overflowY === 'hidden' && !document.activeElement?.matches('input')) scrollTo(0, 0); }, 50));
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (velar) despierta(true); toque(); });
