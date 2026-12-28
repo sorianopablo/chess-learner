@@ -30,6 +30,7 @@ Las etiquetas usan los umbrales publicados por chess.com sobre la curva de proba
 `herramientas/empaqueta.sh` deja en `dist/` solo lo que necesita la web. Cloudflare Pages lo ejecuta y publica solo con cada cambio que llega a `main`. Para probar la web publicada: `WEB=https://chess-learner.pages.dev/ node tests/navegador.mjs <carpeta> movil`.
 
 ## Al cambiar cosas
+- Aspecto: una planilla de torneo. Rayas en vez de tarjetas, los colores están al principio de `css/app.css` y cada uno tiene un uso: amarillo para lo elegido o lo último, rojo solo para corregir fallos y verde para lo bueno.
 - Si cambias algo de `vendor/` o las piezas, sube el número de `CACHE` en `sw.js`.
 - Si cambia el formato de las partidas guardadas, sube `VERSION` en `js/almacen.js` y migra las antiguas. Si las partidas tienen un campo nuevo, añádelo también en `js/copia.js`: al recuperar una copia solo pasan los que conoce.
 
@@ -41,6 +42,7 @@ Las etiquetas usan los umbrales publicados por chess.com sobre la curva de proba
 | chess.js 1.4.0 | BSD-2-Clause |
 | Aperturas de lichess-org/chess-openings | CC0 |
 | Piezas «cburnett», de Colin M. L. Burnett | GPL-2.0 o posterior |
+| Archivo, letra variable de Omnibus-Type (latín, de `@fontsource-variable/archivo` 6.0.1) | OFL-1.1 |
 
 Los avisos completos están en la pantalla [Acerca de](acerca/index.html) y junto a cada componente.
 

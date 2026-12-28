@@ -69,7 +69,7 @@ export class Tablero {
     if (insignia) { const d = div('sitio', this.encima); this.pon(d, insignia.sq); const b = div('insignia', d); b.innerHTML = insignia.signo; b.style.background = insignia.color; }
   }
   dibujaFlechas() {
-    const t = this.trazo, fl = [...this.flechas, ...this.dibujos, ...(t?.to && t.to !== t.from ? [t] : [])].map(f => ({ color: '#f0a020', ...f }));
+    const t = this.trazo, fl = [...this.flechas, ...this.dibujos, ...(t?.to && t.to !== t.from ? [t] : [])].map(f => ({ color: '#b98a1b', ...f }));
     this.svg.innerHTML = fl.map(({ from, to, color }) => {
       const [a, b] = this.xy(from), [c, d] = this.xy(to), L = Math.hypot(c - a, d - b), ux = (c - a) / L, uy = (d - b) / L;
       const x1 = a + .5 + ux * .25, y1 = b + .5 + uy * .25, x2 = c + .5 - ux * .35, y2 = d + .5 - uy * .35, px = -uy, py = ux;

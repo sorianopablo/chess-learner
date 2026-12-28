@@ -33,7 +33,7 @@ try {
   // Jugar: cuánto tarda en verse la jugada en el otro móvil.
   const t = []; const pasa = async (x, y, a, b) => { await x.mueve(a, b); const k = await x.n(), i = Date.now(); await y.hasta(`document.querySelectorAll('.jugadas button').length===${k}`); t.push(Date.now() - i); };
   await pasa(A, B, 'e2', 'e4'); await pasa(B, A, 'd7', 'd5'); await pasa(A, B, 'e4', 'd5'); await pasa(B, A, 'd8', 'd5'); di('una jugada tarda en llegar', t.join(', '), 'ms'); await pausa(250); await A.foto('4-jugando'); await B.foto('4-jugando-papa');
-  igual([await A.js(`document.querySelector('#arriba').innerText.trim()`), await B.js(`document.querySelector('#arriba').innerText.trim()`)], ['Papá', 'Ana'], 'nombres');
+  igual([await A.js(`document.querySelector('#arriba').innerText.replace(/\\s+/g,' ').trim()`), await B.js(`document.querySelector('#arriba').innerText.replace(/\\s+/g,' ').trim()`)], ['Negras Papá', 'Blancas Ana'], 'nombres');
   // Repasar mientras llega una jugada no te saca de donde estabas.
   await A.mueve('b1', 'c3'); await A.clic('[data-n=ini]'); await B.mueve('d5', 'a5'); await A.hasta(`document.querySelectorAll('.jugadas button').length===6`); igual(await A.h1(), 'Repasando: posición inicial', 'repaso'); await A.clic('[data-n=fin]'); await A.titulo('Te toca');
   // Sin red: la jugada se queda en el móvil, se avisa y sale sola al volver, incluso recargando antes.
@@ -47,9 +47,9 @@ try {
   await A.clic('[data-l=revancha]'); await A.titulo('Juega Papá'); await B.hasta(`document.querySelector('[data-l=revancha]').innerText.startsWith('Jugar la revancha')`, 20); await B.clic('[data-l=revancha]'); await B.titulo('Te toca');
   await pasa(B, A, 'f2', 'f3'); await pasa(A, B, 'e7', 'e5'); await pasa(B, A, 'g2', 'g4'); await A.mueve('d8', 'h4'); await A.titulo('Has ganado'); await A.clic('#revisa'); await B.titulo('Has perdido'); igual((await B.partidas()).at(-1).motivo, 'Jaque mate', 'mate'); di('revancha y mate: bien');
   await B.clic('#revisa'); await Promise.all([A, B].map(x => x.hasta(`!!document.querySelector('.grafica')`, 60))); await B.foto('8-revision'); igual(await B.js(`[...document.querySelectorAll('.notas>b')].slice(0,2).map(x=>x.innerText)`), ['Tú', 'Ana'], 'revisión');
-  await A.clic('[data-ir=partidas]'); await A.hasta(`document.querySelectorAll('.partida').length===2`); await A.foto('9-partidas'); if (!(await A.js(`document.querySelector('.partida').innerText`)).includes('contra Papá')) throw new Error('Lista mal');
+  await A.clic('[data-ir=partidas]'); await A.hasta(`document.querySelectorAll('.partida').length===2`); await A.foto('9-partidas'); if (!(await A.js(`document.querySelector('.partida').innerText`)).includes('Papá')) throw new Error('Lista mal');
   // El nivel no se mueve, y ninguna clave sale en los enlaces ni en la caché.
-  await A.clic('#nueva'); await A.clic('[data-modo=maia]'); await A.hasta(`document.querySelector('#panel').innerText.includes('Van 0.')`); if (enlace.includes(a.sala.clave)) throw new Error('La clave va en el enlace');
+  await A.clic('#nueva'); await A.clic('[data-modo=maia]'); await A.hasta(`document.querySelector('#panel').innerText.includes('van 0.')`); if (enlace.includes(a.sala.clave)) throw new Error('La clave va en el enlace');
   igual(await A.js(`caches.keys().then(async ks=>{let n=0;for(const k of ks)for(const q of await(await caches.open(k)).keys())if(q.url.includes('/api/'))n++;return n})`), 0, 'nada del servicio en caché');
   // Cancelar una invitación la borra del servicio.
   await A.clic('[data-modo=lejos]'); await A.clic('#empieza'); await A.titulo('Esperando a tu rival'); const s = (await A.partidas()).at(-1).sala.id; await A.clic('[data-l=cancela]'); await A.hasta(`!!document.querySelector('#empieza')`); await C.ve('about:blank'); await C.ve(URL0 + '#j=' + s); await C.titulo('No se ha podido abrir');

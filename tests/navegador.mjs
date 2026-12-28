@@ -21,7 +21,9 @@ try {
   await cdp('Page.navigate', { url: WEB ?? `http://localhost:${P}/` }); await hasta(`!!document.querySelector('#guardanivel')`, 20); await pausa(400); await foto('0-nivel');
   // Primera vez: pregunta el nivel, y el rival empieza en ese mismo nivel.
   await clic('[data-nivel="1200"]'); await clic('#guardanivel'); await hasta(`!!document.querySelector('#empieza')`, 5);
-  if (!await js(`document.querySelector('#elo').value==='1200'&&document.querySelector('#nivel').innerText==='Intermedio · Más o menos tu nivel'`)) throw new Error('El nivel no se aplica');
+  if (!await js(`document.querySelector('#elo').value==='1200'&&document.querySelector('#nivel').innerText==='Más o menos tu nivel'`)) throw new Error('El nivel no se aplica');
+  if (!await js(`document.fonts.load('700 17px Archivo').then(l=>l.length>0)`)) throw new Error('Falta la letra');
+  if (await js(`(()=>{const r=document.querySelector('#empieza').getBoundingClientRect();return r.top<0||r.bottom>innerHeight+.5})()`)) throw new Error('El botón de empezar no está a la vista');
   await pausa(200); await foto('1-inicio');
   const punto = sq => js(`(()=>{const r=document.querySelector('#tablero').getBoundingClientRect();const g=document.querySelector('.coord.col').textContent==='h',x=${'abcdefgh'.indexOf(sq[0])},y=${8 - +sq[1]};return [r.left+r.width/8*((g?7-x:x)+.5),r.top+r.height/8*((g?7-y:y)+.5)]})()`);
   const raton = async (type, [x, y]) => cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
@@ -47,7 +49,7 @@ try {
       // Abajo del todo la página puede crecer, pero el botón no puede moverse.
       if (ys.some(x => x !== y)) throw new Error(`Los botones se mueven (scroll ${s}): ${y} → ${ys}`);
     }
-    if (await js(`document.querySelector('.nav').getBoundingClientRect().bottom > document.querySelector('#ficha').getBoundingClientRect().top && innerWidth < 820`)) throw new Error('Los botones no están encima de la explicación');
+    if (await js(`document.querySelector('.tira').getBoundingClientRect().bottom > document.querySelector('#ficha').getBoundingClientRect().top && innerWidth < 820`)) throw new Error('Los botones no están encima de la explicación');
     console.log('botones de la revisión quietos: bien');
   };
   if (modo === 'repaso') {
@@ -60,7 +62,7 @@ try {
     await cdp('Page.reload'); await pausa(500); await hasta(`document.querySelectorAll('.jugadas button').length===10`, 20); await hasta(activo, 5);
     igual(await h1(), 'Te toca', 'título'); igual(await mat(), [[3, '+8'], [3, '']], 'material'); await pausa(300); await foto('material');
     // Caso extremo: todas las piezas comidas y Maia pensando caben en la fila sin salirse.
-    if (!await js(`(()=>{const f=document.querySelector('#abajo'),h=f.innerHTML;f.innerHTML='<b>Maia</b> <small>2200 Elo</small><small class="piensa">pensando…</small><span class="material"><span class="comidas">'+[...'ppppppppnnbbrrq'].map((x,i,l)=>'<i class="'+(i&&l[i-1]!==x?'otra':'')+'"></i>').join('')+'</span><b>+39</b></span>';const m=f.querySelector('.material').getBoundingClientRect(),ok=f.scrollWidth<=f.clientWidth&&m.right<=innerWidth&&f.querySelector('.piensa').getBoundingClientRect().right<=m.left;f.innerHTML=h;return ok})()`)) throw new Error('Las piezas comidas no caben');
+    if (!await js(`(()=>{const f=document.querySelector('#abajo'),h=f.innerHTML;f.innerHTML='<i>Blancas</i><b>Maia</b> <small>2200</small><small class="piensa">pensando…</small><span class="material"><span class="comidas">'+[...'ppppppppnnbbrrq'].map((x,i,l)=>'<i class="'+(i&&l[i-1]!==x?'otra':'')+'"></i>').join('')+'</span><b>+39</b></span>';const m=f.querySelector('.material').getBoundingClientRect(),ok=f.scrollWidth<=f.clientWidth&&m.right<=innerWidth&&f.querySelector('.piensa').getBoundingClientRect().right<=m.left;f.innerHTML=h;return ok})()`)) throw new Error('Las piezas comidas no caben');
     const y = await js(sitioNav);
     await clic('[data-n="-1"]'); await clic('[data-n="-1"]'); igual(await h1(), 'Repasando: 4… Cc6', 'repaso'); igual(await js(activo), false, 'tablero parado'); igual(await mat(), [[2, '+8'], [2, '']], 'material al repasar'); await pausa(300); await foto('repaso');
     igual(await js(`document.querySelector('#deshaz').disabled`), true, 'deshacer parado');
@@ -75,8 +77,8 @@ try {
     await clic('#rinde'); await clic('#rinde'); await clic('[data-n="-1"]'); await clic('#revisa'); await hasta(`!!document.querySelector('.grafica')`, 200); await foto('revision'); await navQuieto(guardada.length); igual((await mat())[0][0], 3, 'material en la revisión');
     // Quien ya usaba la app: se le pregunta el nivel una vez y el rival propuesto es de ese nivel.
     const nivel = async () => [await js(`document.querySelector('#elo').value`), await txt('#nivel')];
-    await cdp('Page.reload'); await pausa(500); await hasta(`!!document.querySelector('#guardanivel')`, 20); await clic('[data-nivel="2000"]'); await clic('#guardanivel'); await hasta(`!!document.querySelector('#empieza')`, 5); igual(await nivel(), ['2000', 'Experto · Más o menos tu nivel'], 'rival de tu nivel');
-    await cdp('Page.reload'); await pausa(500); await hasta(`!!document.querySelector('#empieza')`, 20); await clic('#cambianivel'); await clic('[data-nivel="800"]'); await clic('#guardanivel'); await hasta(`!!document.querySelector('#empieza')`, 5); igual(await nivel(), ['800', 'Principiante · Más o menos tu nivel'], 'cambio de nivel');
+    await cdp('Page.reload'); await pausa(500); await hasta(`!!document.querySelector('#guardanivel')`, 20); await clic('[data-nivel="2000"]'); await clic('#guardanivel'); await hasta(`!!document.querySelector('#empieza')`, 5); igual(await nivel(), ['2000', 'Más o menos tu nivel'], 'rival de tu nivel');
+    await cdp('Page.reload'); await pausa(500); await hasta(`!!document.querySelector('#empieza')`, 20); await clic('#cambianivel'); await clic('[data-nivel="800"]'); await clic('#guardanivel'); await hasta(`!!document.querySelector('#empieza')`, 5); igual(await nivel(), ['800', 'Más o menos tu nivel'], 'cambio de nivel');
     if (await js(`document.documentElement.scrollWidth>innerWidth`)) throw new Error('Se sale de ancho');
     if (errores.length) throw new Error('consola: ' + errores.join()); console.log('REPASO BIEN'); throw 0;
   }
@@ -112,7 +114,7 @@ try {
     await js(vacia); await cdp('Page.navigate', { url: 'about:blank' }); await pausa(200); await cdp('Page.navigate', { url: enlace }); await pausa(300); await hasta(`!!document.querySelector('.grafica')`, 60);
     const suya = (await todas())[0]; igual([suya.color, suya.rival, suya.yo, suya.sans, suya.resultado, suya.id], ['w', 'Ana', 'Papá <b>', mia.sans, '1-0', mia.id], 'partida recibida'); if (!(await js(`document.querySelector('#ficha').innerText`)).startsWith('Has ganado')) throw new Error('No se ve desde su lado'); await foto('mesa-recibida'); igual(await js('location.hash'), '', 'dirección limpia');
     await js(`location.hash='${new URL(enlace).hash}'`); await pausa(500); igual((await todas()).length, 1, 'no se duplica'); await js(`location.hash='#p=basura'`); await pausa(300); igual((await todas()).length, 1, 'enlace roto');
-    await clic('[data-ir=partidas]'); await hasta(`!!document.querySelector('.partida')`, 5); await foto('mesa-partidas'); if (!(await js(`document.querySelector('.partida').innerText`)).includes('contra Ana')) throw new Error('Lista mal');
+    await clic('[data-ir=partidas]'); await hasta(`!!document.querySelector('.partida')`, 5); await foto('mesa-partidas'); if (!(await js(`document.querySelector('.partida').innerText`)).includes('Ana')) throw new Error('Lista mal');
     if (errores.length) throw new Error('consola: ' + errores.join()); console.log('MESA BIEN'); throw 0;
   }
   if (modo === 'copia') {
@@ -163,10 +165,11 @@ try {
     // Nivel: 9 partidas no bastan (ni cuentan las de jugadas deshechas); con la décima se calcula y manda sobre el dicho.
     const siembra = (n, mas = {}, desde = 1) => js(`new Promise(r=>{const q=indexedDB.open('chess-learner');q.onsuccess=()=>{const d=q.result,t=d.transaction('partidas','readwrite'),s=t.objectStore('partidas');for(let i=0;i<${n};i++)s.put({id:${desde}+i,v:1,elo:1200,color:'w',sans:['e4','e5'],resultado:'1-0',motivo:'Jaque mate',...${JSON.stringify(mas)}});t.oncomplete=()=>{d.close();r(1)}}})`);
     const recarga = async () => { await cdp('Page.reload'); await pausa(500); await hasta(`!!document.querySelector('#empieza')`, 20); };
-    await siembra(9); await siembra(5, { deshechas: 1 }, 100); await recarga(); igual(await elo(), '1200', 'aún el dicho'); if (!(await dice()).includes('Van 9.')) throw new Error('Cuenta mal: ' + await dice());
+    await siembra(9); await siembra(5, { deshechas: 1 }, 100); await recarga(); igual(await elo(), '1200', 'aún el dicho'); if (!(await dice()).includes('van 9.')) throw new Error('Cuenta mal: ' + await dice());
     await siembra(1, {}, 50); await recarga(); const e = +await elo(); if (e < 1500 || e > 1700) throw new Error('Nivel calculado raro: ' + e);
-    if (!(await dice()).includes('Calculado con tus últimas 10 partidas') || await js(`!!document.querySelector('#cambianivel')`)) throw new Error('No dice que está calculado: ' + await dice());
-    await foto('calculado'); await js(`(()=>{const x=document.querySelector('#elo');x.value=700;x.dispatchEvent(new Event('input'))})()`); igual(await js(`document.querySelector('#nivel').innerText`), 'Principiante · Más flojo que tú', 'rival a mano');
+    if (!(await dice()).includes('calculado con tus últimas 10 partidas') || await js(`!!document.querySelector('#cambianivel')`)) throw new Error('No dice que está calculado: ' + await dice());
+    await foto('calculado'); await js(`(()=>{const x=document.querySelector('#elo');x.value=700;x.dispatchEvent(new Event('input'))})()`); igual(await js(`document.querySelector('#nivel').innerText`), 'Más flojo que tú', 'rival a mano');
+    await clic('[data-paso="50"]'); igual(await elo(), '750', 'botón +'); for (let i = 0; i < 3; i++) await clic('[data-paso="-50"]'); igual([await elo(), await js(`document.querySelector('.elo output').innerText`), await js(`document.querySelector('[data-paso="-50"]').disabled`)], ['600', '600', true], 'botón − hasta el mínimo');
     await clic('[data-ir=partidas]'); await hasta(`!!document.querySelector('.partida')`, 5); await clic('[data-ir=jugar]'); await hasta(`!document.querySelector('#panel').hidden&&!!document.querySelector('#empieza')`, 5); igual(+await elo(), e, 'vuelve a proponer tu nivel');
     if (errores.length) throw new Error('consola: ' + errores.join()); console.log('NIVEL BIEN', e); throw 0;
   }
@@ -185,7 +188,7 @@ try {
     }
     console.log('arrastre centrado: bien'); await clic('#rinde'); await clic('#rinde'); await clic('#otra');
     // Muestra de insignias, para mirarlas en la captura.
-    await js(`import('./js/analisis.js').then(({CLASES})=>{const d=document.createElement('div');d.id='muestra';d.style.cssText='position:fixed;inset:0;z-index:99;background:#20262e;display:flex;gap:16px;align-items:center;justify-content:center';for(const c of Object.values(CLASES))d.innerHTML+='<div style="position:relative;width:78px;height:78px;background:#7890a5"><b class="insignia" style="background:'+c.color+'">'+c.signo+'</b><i class="punto" style="font-style:normal;background:'+c.color+'">'+c.signo+'</i></div>';document.body.append(d)})`); await foto('insignias'); await js(`document.querySelector('#muestra').remove()`);
+    await js(`import('./js/analisis.js').then(({CLASES})=>{const d=document.createElement('div');d.id='muestra';d.style.cssText='position:fixed;inset:0;z-index:99;background:var(--fondo);display:flex;gap:16px;align-items:center;justify-content:center';for(const c of Object.values(CLASES))d.innerHTML+='<div style="position:relative;width:78px;height:78px;background:var(--oscura)"><b class="insignia" style="background:'+c.color+'">'+c.signo+'</b></div>';document.body.append(d)})`); await foto('insignias'); await js(`document.querySelector('#muestra').remove()`);
     // Negras: Maia abre, el tablero está girado y deshacer devuelve el turno.
     await clic('[data-color=b]'); await clic('#empieza'); await hasta(turno, 20);
     if (!await js(`document.querySelector('.coord.col').textContent==='h'`)) throw new Error('Tablero sin girar');
