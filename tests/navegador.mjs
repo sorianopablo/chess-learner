@@ -24,6 +24,14 @@ try {
   if (!await js(`document.querySelector('#elo').value==='1200'&&document.querySelector('#nivel').innerText==='Más o menos tu nivel'`)) throw new Error('El nivel no se aplica');
   if (!await js(`document.fonts.load('700 17px Archivo').then(l=>l.length>0)`)) throw new Error('Falta la letra');
   if (await js(`(()=>{const r=document.querySelector('#empieza').getBoundingClientRect();return r.top<0||r.bottom>innerHeight+.5})()`)) throw new Error('El botón de empezar no está a la vista');
+  // Cambiar de modo no rehace la pantalla: la cabecera, los colores y el botón son los mismos elementos.
+  await js(`window.fijos=[...document.querySelectorAll('.cab img, .colores, #empieza')]`); const elo = await js(`document.querySelector('#elo').value`);
+  for (const [m, sale, boton] of [['mesa', '#rival', 'Empezar partida'], ['lejos', '#yo', 'Crear partida'], ['maia', '#elo', 'Empezar partida']]) { await clic(`[data-modo=${m}]`); if (!await js(`!!document.querySelector('${sale}')&&document.querySelector('#empieza').innerText==='${boton}'&&fijos.length===3&&fijos.every(x=>x.isConnected)`)) throw new Error('Al cambiar de modo se rehace la pantalla: ' + m); }
+  if (await js(`document.querySelector('#elo').value`) !== elo) throw new Error('Cambiar de modo pierde el nivel elegido');
+  // Al tirar de la página por abajo asoma negro, como el botón; por arriba, claro.
+  if (movil) { const asoma = (a, b) => js(`(()=>{for(const [t,y] of [['touchstart',${a}],['touchmove',${b}]]){const o=new Touch({identifier:1,target:document.body,clientX:9,clientY:y});dispatchEvent(new TouchEvent(t,{touches:[o]}))}return getComputedStyle(document.documentElement).backgroundColor})()`), cabe = await js(`document.documentElement.scrollHeight-innerHeight<40`);
+    if (cabe && (await asoma(500, 400) !== 'rgb(27, 28, 29)' || await asoma(400, 500) !== 'rgb(244, 244, 239)')) throw new Error('El color que asoma al tirar no es el del borde');
+    if (!cabe) { const c = async y => { await js(`scrollTo(0,${y})`); await pausa(100); return js(`getComputedStyle(document.documentElement).backgroundColor`); }; if (await c(9999) !== 'rgb(27, 28, 29)' || await c(0) !== 'rgb(244, 244, 239)') throw new Error('El color que asoma al deslizar no es el del borde'); } }
   await pausa(200); await foto('1-inicio');
   const punto = sq => js(`(()=>{const r=document.querySelector('#tablero').getBoundingClientRect();const g=document.querySelector('.coord.col').textContent==='h',x=${'abcdefgh'.indexOf(sq[0])},y=${8 - +sq[1]};return [r.left+r.width/8*((g?7-x:x)+.5),r.top+r.height/8*((g?7-y:y)+.5)]})()`);
   const raton = async (type, [x, y]) => cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
@@ -60,7 +68,8 @@ try {
     const sans = 'e4 d5 exd5 Qxd5 Nc3 Qxg2 Bxg2 Nc6 Bxc6+ bxc6'.split(' ');
     await js(`new Promise(r=>{const q=indexedDB.open('chess-learner');q.onsuccess=()=>{const d=q.result,t=d.transaction(['partidas','ajustes'],'readwrite');t.objectStore('partidas').put(${JSON.stringify({ id: 7, v: 1, elo: 950, color: 'w', sans, resultado: '*', motivo: '' })});const a=t.objectStore('ajustes');a.clear();a.put({elo:1100,color:'w'},'elige');t.oncomplete=()=>{d.close();r(1)}}})`);
     await cdp('Page.reload'); await pausa(500); await hasta(`document.querySelectorAll('.jugadas button').length===10`, 20); await hasta(activo, 5);
-    igual(await h1(), 'Te toca', 'título'); igual(await mat(), [[3, '+8'], [3, '']], 'material'); await pausa(300); await foto('material');
+    igual(await h1(), 'Te toca', 'título'); igual(await mat(), [[3, '+8'], [3, '']], 'material');
+    igual(await js(`[...document.querySelectorAll('.marca.ultima')].map(m=>{const a=m.getBoundingClientRect(),b=m.parentElement.getBoundingClientRect(),t=document.querySelector('#tablero').getBoundingClientRect();return ['x','y','width','height'].every(k=>a[k]===b[k])?[Math.round((a.x-t.x)/a.width),Math.round((a.y-t.y)/a.height)]:null})`), [[1, 1], [2, 2]], 'última jugada (bxc6) dentro de sus casillas'); await pausa(300); await foto('material');
     // Caso extremo: todas las piezas comidas y Maia pensando caben en la fila sin salirse.
     if (!await js(`(()=>{const f=document.querySelector('#abajo'),h=f.innerHTML;f.innerHTML='<i>Blancas</i><b>Maia</b> <small>2200</small><small class="piensa">pensando…</small><span class="material"><span class="comidas">'+[...'ppppppppnnbbrrq'].map((x,i,l)=>'<i class="'+(i&&l[i-1]!==x?'otra':'')+'"></i>').join('')+'</span><b>+39</b></span>';const m=f.querySelector('.material').getBoundingClientRect(),ok=f.scrollWidth<=f.clientWidth&&m.right<=innerWidth&&f.querySelector('.piensa').getBoundingClientRect().right<=m.left;f.innerHTML=h;return ok})()`)) throw new Error('Las piezas comidas no caben');
     const y = await js(sitioNav);

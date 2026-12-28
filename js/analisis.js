@@ -3,23 +3,26 @@ import { Chess } from '../vendor/chess.js';
 
 export const VALOR = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
-// Doble tic al estilo WhatsApp: el segundo asoma por detrás y solo se le ve el trazo largo.
-const tic = d => `<svg viewBox="0 0 24 24" width="78%" height="78%" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const MAL = '#c0261b', BIEN = '#23694b', NEUTRA = '#5d5f5b'; // como en css/app.css: rojo para corregir, verde para lo bueno y gris para lo demás
 
-// signo es HTML propio, nunca texto de fuera.
+// Los signos son un solo juego: rejilla de 24 (el círculo de la insignia), trazo de 2 y puntas redondas. Van centrados a ojo, no por su caja: entre su centro de masa y el del círculo que los encierra.
+// «signo» llena la insignia; «suelto» es el mismo recortado a su ancho, para ponerlo junto a un texto.
+const dibuja = (nombre, color, ancho, d) => {
+  const svg = caja => `<svg viewBox="${caja}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" overflow="visible" aria-hidden="true"><path d="${d}"/></svg>`;
+  return { nombre, color, signo: svg('0 0 24 24'), suelto: svg(`${(12 - ancho / 2).toFixed(1)} 5 ${ancho} 14.6`) };
+};
 export const CLASES = {
-  brillante:   { nombre: 'Brillante',        signo: '!!', color: BIEN },
-  genial:      { nombre: 'Genial',           signo: '!',  color: BIEN },
-  mejor:       { nombre: 'La mejor',         signo: tic('M12 4l2.4 5.2 5.6.6-4.2 3.8 1.2 5.6L12 16.4 7 19.2l1.2-5.6L4 9.8l5.6-.6z'),  color: BIEN },
-  excelente:   { nombre: 'Excelente',        signo: tic('M2 13L6.8 17.8L16 7M12.2 17.2L21.8 7'), color: BIEN },
-  buena:       { nombre: 'Buena',            signo: tic('M4.5 13L9.5 18L19.5 7'),  color: BIEN },
-  teoria:      { nombre: 'Teoría',           signo: tic('M5 7H19M5 12H19M5 17H19'),  color: NEUTRA },
-  forzada:     { nombre: 'Forzada',          signo: tic('M4 12H19M13 6L19 12L13 18'),  color: NEUTRA },
-  imprecision: { nombre: 'Imprecisión',      signo: '?!', color: MAL },
-  error:       { nombre: 'Error',            signo: '?',  color: MAL },
-  ocasion:     { nombre: 'Ocasión perdida',  signo: tic('M6 6L18 18M18 6L6 18'),  color: MAL },
-  grave:       { nombre: 'Error grave',      signo: '??', color: MAL },
+  brillante:   dibuja('Brillante', BIEN, 7.4, 'M9.6 6.55v6.8M9.3 17.45a.3.3 0 1 0 .6 0a.3.3 0 1 0-.6 0M14.4 6.55v6.8M14.1 17.45a.3.3 0 1 0 .6 0a.3.3 0 1 0-.6 0'),
+  genial:      dibuja('Genial', BIEN, 2.8, 'M12 6.55v6.8M11.7 17.45a.3.3 0 1 0 .6 0a.3.3 0 1 0-.6 0'),
+  mejor:       dibuja('La mejor', BIEN, 14.8, 'M12 5.6L13.82 9.69L18.28 10.16L14.95 13.16L15.88 17.54L12 15.3L8.12 17.54L9.05 13.16L5.72 10.16L10.18 9.69z'),
+  excelente:   dibuja('Excelente', BIEN, 17.2, 'M4.45 12.9l3.5 3.5l6.6-7.8M12.85 16.4l6.6-7.8'),
+  buena:       dibuja('Buena', BIEN, 12.4, 'M6.8 12.8l3.5 3.5l6.8-8'),
+  teoria:      dibuja('Teoría', NEUTRA, 12.8, 'M6.6 7.9h10.8M6.6 12h10.8M6.6 16.1h10.8'),
+  forzada:     dibuja('Forzada', NEUTRA, 13.6, 'M5.9 12h11.2M12.6 7.3l4.7 4.7l-4.7 4.7'),
+  imprecision: dibuja('Imprecisión', MAL, 12.2, 'M6.6 9.25a2.5 2.5 0 1 1 3.95 2.03c-.95.68-1.45 1.3-1.45 2.37M8.8 17.75a.3.3 0 1 0 .6 0a.3.3 0 1 0-.6 0M16.4 6.85v6.8M16.1 17.75a.3.3 0 1 0 .6 0a.3.3 0 1 0-.6 0'),
+  error:       dibuja('Error', MAL, 7, 'M9.5 9.45a2.5 2.5 0 1 1 3.95 2.03c-.95.68-1.45 1.3-1.45 2.37M11.7 17.95a.3.3 0 1 0 .6 0a.3.3 0 1 0-.6 0'),
+  ocasion:     dibuja('Ocasión perdida', MAL, 10.6, 'M7.7 7.7l8.6 8.6M16.3 7.7l-8.6 8.6'),
+  grave:       dibuja('Error grave', MAL, 15, 'M5.5 9.55a2.5 2.5 0 1 1 3.95 2.03c-.95.68-1.45 1.3-1.45 2.37M7.7 18.05a.3.3 0 1 0 .6 0a.3.3 0 1 0-.6 0M13.5 9.55a2.5 2.5 0 1 1 3.95 2.03c-.95.68-1.45 1.3-1.45 2.37M15.7 18.05a.3.3 0 1 0 .6 0a.3.3 0 1 0-.6 0'),
 };
 export const MALAS = new Set(['imprecision', 'error', 'ocasion', 'grave']);
 

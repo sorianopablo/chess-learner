@@ -12,7 +12,9 @@ export class Tablero {
   constructor(el, { destinos = () => [], alMover = () => {} } = {}) {
     Object.assign(this, { el, destinos, alMover, vista: 'w', cara: false, piezas: new Map(), activo: false, sel: null, flechas: [], dibujos: [], rojas: new Set() });
     el.classList.add('tablero');
-    this.marcas = div('capa', el); this.capa = div('capa', el);
+    // Cada marca vive dentro de su casilla: así coinciden al píxel aunque el lado no se divida exacto entre 8.
+    this.casillas = div('capa casillas', el); for (let i = 0; i < 64; i++) div('casilla' + ((i + (i >> 3)) % 2 ? ' oscura' : ''), this.casillas);
+    this.capa = div('capa', el);
     this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); this.svg.setAttribute('viewBox', '0 0 8 8'); this.svg.classList.add('flechas'); el.append(this.svg);
     this.encima = div('capa encima', el);
     this.coordenadas();
@@ -59,8 +61,8 @@ export class Tablero {
     this.flechas = flechas; this.dibujaFlechas(); this.resalta();
   }
   resalta() {
-    this.marcas.replaceChildren(); this.encima.replaceChildren();
-    const m = (sq, c) => { const d = div('marca ' + c, this.marcas); this.pon(d, sq); return d; };
+    this.casillas.querySelectorAll('.marca').forEach(x => x.remove()); this.encima.replaceChildren();
+    const m = (sq, c) => { const [x, y] = this.xy(sq); div('marca ' + c, this.casillas.children[y * 8 + x]); };
     const { ultima, jaque, insignia } = this.estado ?? {};
     if (ultima) { m(ultima.from, 'ultima'); m(ultima.to, 'ultima'); }
     if (jaque) m(jaque, 'jaque');

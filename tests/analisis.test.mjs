@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { spawn } from 'child_process'; import { fileURLToPath } from 'url'; import { readFileSync } from 'fs';
 import { Chess } from '../vendor/chess.js';
-import { leeInfo, ganar, clasifica, precision, material } from '../js/analisis.js';
+import { leeInfo, ganar, clasifica, precision, material, CLASES } from '../js/analisis.js';
 import { explica, sanEs } from '../js/explica.js';
 import { analyse, Maia3, parseWeights } from '../vendor/maia/maia3.js';
 const ruta = r => fileURLToPath(new URL('../' + r, import.meta.url));
@@ -21,6 +21,9 @@ async function revisa(sans, inicio, ultimas = Infinity) { // solo se evalúan la
   const cl = clasifica(ms, evals), i = ms.length - 1;
   return { ms, evals, cl, clase: cl[i].clase, texto: explica({ m: ms[i], e: evals[i], sig: evals[i + 1], clasif: cl[i] }).join(' ') };
 }
+test('los signos son un solo juego: mismo trazo y misma rejilla', () => {
+  for (const { nombre, signo, suelto } of Object.values(CLASES)) for (const s of [signo, suelto]) { assert.match(s, /^<svg viewBox="[\d. ]+" fill="none" stroke="currentColor" stroke-width="2" /, nombre); assert.equal(s.match(/ d="(.*?)"/)[1], signo.match(/ d="(.*?)"/)[1], nombre); }
+});
 test('las cotas provisionales no se leen como evaluación', () => {
   assert.equal(leeInfo('info depth 20 seldepth 30 multipv 1 score cp 270 lowerbound nodes 1 nps 1 pv e2e4'), null);
   assert.equal(leeInfo('info depth 20 seldepth 30 multipv 2 score mate -3 nodes 1 nps 1 pv e2e4 e7e5').mate, -3);
