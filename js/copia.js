@@ -1,6 +1,7 @@
 // Copia de seguridad: todas las partidas y los ajustes en un archivo, para llevarlos a otro móvil o recuperarlos al reinstalar. Sin interfaz: se prueba con node.
 import { Chess } from '../vendor/chess.js';
 import { limita, redondea } from './nivel.js';
+import { LARGO, misma } from './pgn.js';
 const FORMATO = 1, ID = /^[\w-]{22}$/, UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
 const corto = (x, n) => (typeof x === 'string' ? x.slice(0, n) : ''), entero = x => Number.isSafeInteger(x) && x >= 0;
 
@@ -22,6 +23,7 @@ function partida(p) {
     const r = { id: p.id, v: 1 }, g = new Chess();
     if (p.tipo === undefined) { if (!Number.isInteger(p.elo)) return null; r.elo = limita(p.elo); }
     else if (p.tipo === 'mesa' || p.tipo === 'lejos') Object.assign(r, { tipo: p.tipo, rival: corto(p.rival, 20), yo: corto(p.yo, 20) });
+    else if (p.tipo === 'pgn') { Object.assign(r, { tipo: 'pgn', rival: corto(p.rival, LARGO), yo: corto(p.yo, LARGO), origen: ['Chess.com', 'Lichess'].includes(p.origen) ? p.origen : '' }); for (const k of ['eloRival', 'eloYo']) if (entero(p[k]) && p[k] <= 4000) r[k] = p[k]; }
     else return null;
     if (p.tipo === 'lejos' && !(r.sala = sala(p.sala))) return null;
     p.sans.forEach(s => g.move(s));
@@ -48,6 +50,14 @@ export function desempaqueta(texto) {
 // De la copia solo entra lo que falta o lo que está más avanzado (acabada, más jugadas, analizada). Lo que ya hay nunca se pierde.
 const avance = p => [+(p.resultado !== '*'), p.sans.length, +!!p.analisis];
 export function faltan(mias, suyas) {
-  const hay = new Map(mias.map(p => [p.id, p]));
-  return suyas.filter(s => { const m = hay.get(s.id); if (!m) return true; const a = avance(s), b = avance(m), i = a.findIndex((x, k) => x !== b[k]); return i >= 0 && a[i] > b[i]; });
+  const hay = new Map(mias.map(p => [p.id, p])), entran = [];
+  for (let s of suyas) {
+    if (s.tipo === 'pgn') { // su id es la fecha en que se jugó: dos distintas del mismo día, sin hora, pueden coincidir
+      let id = [...hay.values()].find(m => misma(m, s))?.id; if (id === undefined) for (id = s.id; hay.has(id);) id++;
+      if (id !== s.id) s = { ...s, id };
+    }
+    const m = hay.get(s.id), a = avance(s), b = m && avance(m), i = m ? a.findIndex((x, k) => x !== b[k]) : 0;
+    if (!m || (i >= 0 && a[i] > b[i])) { entran.push(s); hay.set(s.id, s); }
+  }
+  return entran;
 }

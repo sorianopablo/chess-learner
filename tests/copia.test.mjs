@@ -4,11 +4,12 @@ const e = (cp, pv) => ({ d: 20, cp, pv, w2: .4 }), llave = 'abcdefghijklmnopqrst
 const maia = { id: 1, v: 1, elo: 1200, color: 'w', sans: ['e4', 'e5'], resultado: '1-0', motivo: 'Jaque mate', deshechas: 2, analisis: { v: 1, evals: [e(20, ['e2e4']), { mate: -3, d: 9, pv: ['e7e5'], unica: true }, { fin: 'tablas', pv: [] }], precision: { w: 91.5, b: null } } };
 const mesa = { id: 2, v: 1, tipo: 'mesa', rival: 'Papá ♟', yo: '', color: 'b', sans: ['d4'], resultado: '*', motivo: '' };
 const lejos = { id: 3, v: 1, tipo: 'lejos', rival: '', yo: 'Ana', color: 'w', sans: [], resultado: '*', motivo: '', sala: { id: llave, clave: llave, v: 1, n: 0, lista: false, tablas: null, siguiente: null } };
+const pgn = { id: 4, v: 1, tipo: 'pgn', rival: 'Beto_de_Chess.com_25_letra', yo: 'ana', color: 'b', sans: ['e4', 'e5'], resultado: '0-1', motivo: 'Se te acabó el tiempo', origen: 'Chess.com', eloRival: 1500, eloYo: 1490 };
 const ajustes = { miElo: 1300, elige: { elo: 1300, color: 'azar', modo: 'mesa', rival: 'Papá', yo: 'Ana' } };
 const una = p => desempaqueta(empaqueta([p], {})).partidas[0], con = (p, x) => una({ ...structuredClone(p), ...x });
 
-test('ida y vuelta: partidas de los tres tipos y ajustes quedan iguales', () => {
-  assert.deepEqual(desempaqueta(empaqueta([maia, mesa, lejos], ajustes)), { partidas: [maia, mesa, lejos], ajustes, malas: 0 });
+test('ida y vuelta: partidas de los cuatro tipos y ajustes quedan iguales', () => {
+  assert.deepEqual(desempaqueta(empaqueta([maia, mesa, lejos, pgn], ajustes)), { partidas: [maia, mesa, lejos, pgn], ajustes, malas: 0 });
   assert.deepEqual(desempaqueta(empaqueta([], { miElo: null, elige: { elo: 1000, color: 'azar' } })), { partidas: [], ajustes: { elige: { elo: 1000, color: 'azar', rival: '', yo: '' } }, malas: 0 });
 });
 test('no acepta archivos ajenos ni de versiones más nuevas', () => {
@@ -25,9 +26,16 @@ test('no deja pasar campos raros, y un análisis que no vale se descarta', () =>
   for (const mal of [{ v: 2 }, { v: 1 }, { ...a, evals: a.evals.slice(1) }, { ...a, evals: [e(20, ['<b>']), ...a.evals.slice(1)] }, { ...a, evals: [e('x', []), ...a.evals.slice(1)] }]) assert.equal(sin(mal), false);
   assert.equal('precision' in con(maia, { analisis: { ...a, precision: { w: '<b>', b: 1 } } }).analisis, false);
 });
+test('de una importada solo pasan los datos que valen', () => {
+  const x = con(pgn, { origen: '<b>', eloRival: 'x', eloYo: 99999, raro: 1 }); assert.deepEqual([x.origen, 'eloRival' in x, 'eloYo' in x, 'raro' in x], ['', false, false, false]); assert.equal(con(pgn, { rival: 'x'.repeat(99) }).rival.length, 30);
+});
 test('solo entra lo que falta o está más avanzado; repetir la copia no duplica', () => {
   const corta = { ...mesa, sans: ['d4'] }, larga = { ...mesa, sans: ['d4', 'd5'] }, fin = { ...mesa, resultado: '1-0' }, { analisis, ...sin } = maia;
   assert.deepEqual(faltan([], [maia, mesa]), [maia, mesa]); assert.deepEqual(faltan([maia, mesa], [maia, mesa]), []);
   assert.deepEqual(faltan([corta], [larga]), [larga]); assert.deepEqual(faltan([larga], [corta]), []); assert.deepEqual(faltan([larga], [fin]), [fin]); assert.deepEqual(faltan([fin], [larga]), []);
   assert.deepEqual(faltan([sin], [maia]), [maia]); assert.deepEqual(faltan([maia], [sin]), []);
+});
+test('dos importadas distintas con la misma fecha no se tapan, y la misma con otro id no se repite', () => {
+  const otra = { ...pgn, rival: 'Carla', sans: ['d4', 'd5', 'c4'] }, movida = { ...pgn, id: 5 }; assert.deepEqual(faltan([pgn], [otra]), [{ ...otra, id: 5 }]); assert.deepEqual(faltan([otra, movida], [pgn, otra]), []);
+  assert.deepEqual(faltan([], [pgn, otra]), [pgn, { ...otra, id: 5 }]); const conAnalisis = { ...pgn, analisis: { v: 1 } }; assert.deepEqual(faltan([movida], [conAnalisis]), [{ ...conAnalisis, id: 5 }]);
 });

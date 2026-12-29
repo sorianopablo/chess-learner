@@ -9,6 +9,7 @@ import { NIVELES, MINIMO, nivelDe, redondea, estima } from './nivel.js';
 import { motivoPara, codifica, descifra } from './compartir.js';
 import { finDe, pendiente } from './lejos.js';
 import { empaqueta, desempaqueta, faltan } from './copia.js';
+import { separa, comprueba, aPartida, misma, miColor, porQueNo } from './pgn.js';
 
 const $ = s => document.querySelector(s), panel = $('#panel');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -55,7 +56,7 @@ function pantalla(v, inicio = false) { // inicio: pantallas sin partida todavía
   for (const z of ['#arriba', '#abajo']) $(z).classList.remove('toca', 'fin');
   const texto = v === 'acerca'; $('main').hidden = texto; $('#sobre').hidden = !texto; if (texto !== (location.hash === '#acerca')) history.replaceState(null, '', texto ? '#acerca' : location.pathname + location.search); // así, al volver de leer una licencia, sigue aquí
   $('#mesa').hidden = v === 'partidas' || texto; panel.hidden = v === 'partidas' || texto || cara; $('#lista').hidden = v !== 'partidas'; $('#barra').hidden = v !== 'revision';
-  document.querySelectorAll('[data-ir]').forEach(b => b.classList.toggle('aqui', b.dataset.ir === (v === 'revision' ? 'partidas' : v)));
+  document.querySelectorAll('[data-ir]').forEach(b => b.classList.toggle('aqui', b.dataset.ir === (v === 'revision' || v === 'importar' ? 'partidas' : v)));
 }
 // Con el móvil en la mesa, que no se apague la pantalla mientras alguien piensa.
 let vela = null, velar = false;
@@ -75,7 +76,7 @@ addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
     e.preventDefault(); if (el.isConnected && !el.closest(':disabled')) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: t.clientX, clientY: t.clientY }));
   }, { passive: false }); }
 // El teclado del iPhone puede dejar la página corrida al cerrarse; en el móvil está quieta (ver css/app.css) y con el dedo no se podría devolver a su sitio.
-addEventListener('focusout', () => setTimeout(() => { if (getComputedStyle(document.documentElement).overflowY === 'hidden' && !document.activeElement?.matches('input')) scrollTo(0, 0); }, 50));
+addEventListener('focusout', () => setTimeout(() => { if (getComputedStyle(document.documentElement).overflowY === 'hidden' && !document.activeElement?.matches('input, textarea')) scrollTo(0, 0); }, 50));
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (velar) despierta(true); toque(); });
 const NOMBRE = { p: ['peón', 'peones'], n: ['caballo', 'caballos'], b: ['alfil', 'alfiles'], r: ['torre', 'torres'], q: ['dama', 'damas'] };
 function comidas(color, { comidas, dif }) {
@@ -84,8 +85,8 @@ function comidas(color, { comidas, dif }) {
   return '<span class="material">' + (l.length ? `<span class="comidas" role="img" aria-label="Piezas comidas: ${texto}" title="${texto}">${l.map((t, i) => `<i class="${i && l[i - 1] !== t ? 'otra' : ''}" style="background-image:url('${PIEZA(otro(color), t)}')"></i>`).join('')}</span>` : '') + (ventaja > 0 ? `<b title="Ventaja de material">+${ventaja}</b>` : '') + '</span>';
 }
 function jugadores(abajo, piensa, ms = []) {
-  const lado = c => P ? `<i>${c === 'w' ? 'Blancas' : 'Negras'}</i>` : '', mio = P?.color ?? 'w', mat = material(ms), yo = lado(mio) + '<b>Tú</b>';
-  const el = P?.tipo ? `${corte ? '' : lado(otro(mio))}<b>${esc(P.rival || 'Tu rival')}</b>${corte ? `<small class="piensa">${corte}</small>` : ''}` : `${lado(otro(mio))}<b>Maia</b> <small>${P?.elo ?? elige.elo}</small>${piensa ? '<small class="piensa">pensando…</small>' : ''}`;
+  const lado = c => P ? `<i>${c === 'w' ? 'Blancas' : 'Negras'}</i>` : '', mio = P?.color ?? 'w', mat = material(ms), elo = n => (n ? ` <small>${n}</small>` : ''), yo = lado(mio) + '<b>Tú</b>' + elo(P?.eloYo);
+  const el = P?.tipo ? `${corte ? '' : lado(otro(mio))}<b>${esc(P.rival || 'Tu rival')}</b>${elo(P.eloRival)}${corte ? `<small class="piensa">${corte}</small>` : ''}` : `${lado(otro(mio))}<b>Maia</b> <small>${P?.elo ?? elige.elo}</small>${piensa ? '<small class="piensa">pensando…</small>' : ''}`;
   $('#abajo').innerHTML = (abajo === mio ? yo : el) + comidas(abajo, mat); $('#arriba').innerHTML = (abajo === mio ? el : yo) + comidas(otro(abajo), mat);
 }
 
@@ -208,7 +209,8 @@ function marca(i) {
 }
 const filas = (sans, cl) => '<b></b><b>Blancas</b><b>Negras</b>' + sans.reduce((s, x, i) => s + (i % 2 ? '' : `<span>${i / 2 + 1}</span>`) + `<button data-i="${i}" ${cl && MALAS.has(cl[i].clase) ? 'class="rodea"' : ''}><span>${sanEs(x)}</span>${cl && LLAMA.has(cl[i].clase) ? signo(cl[i].clase) : ''}</button>`, '') + (sans.length % 2 ? '<i></i>' : '');
 const guarda = () => bd.guarda(structuredClone(P)).catch(e => avisa('No se ha podido guardar: ' + e.message));
-const titulo = p => p.resultado === '1/2-1/2' ? 'Tablas' : (p.resultado === '1-0') === (p.color === 'w') ? 'Has ganado' : 'Has perdido';
+const viva = p => p.resultado === '*' && p.tipo !== 'pgn'; // a medias aquí; una importada sin resultado no se puede seguir jugando
+const titulo = p => p.resultado === '*' ? 'Sin terminar' : p.resultado === '1/2-1/2' ? 'Tablas' : (p.resultado === '1-0') === (p.color === 'w') ? 'Has ganado' : 'Has perdido';
 
 function mueveHumano(m) { if (P?.resultado !== '*' || (!mesa() && g.turn() !== P.color)) return; aplica(m); }
 function aplica(m) {
@@ -234,21 +236,22 @@ async function leToca() {
 
 // ---------- Partidas ----------
 const EQUIS = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3L13 13M13 3L3 13"/></svg>';
-const FECHA = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' }); // uno para todas las filas
+const [DIA, DIA_ANO] = [{}, { year: '2-digit' }].map(x => new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', ...x })), fecha = ms => (new Date(ms).getFullYear() === new Date().getFullYear() ? DIA : DIA_ANO).format(ms);
+const jugadas = n => (n = Math.ceil(n / 2), `${n} ${n === 1 ? 'jugada' : 'jugadas'}`), puntos = p => p.resultado === '1/2-1/2' ? .5 : +(titulo(p) === 'Has ganado'), glifo = p => p.resultado === '*' ? '–' : { 1: '1', 0.5: '½', 0: '0' }[puntos(p)];
 async function partidas() {
   const L = $('#lista'), ps = await trae(); if (!ps) return; pantalla('partidas');
-  const punt = p => p.resultado === '1/2-1/2' ? .5 : +(titulo(p) === 'Has ganado'), acabadas = ps.filter(p => p.resultado !== '*');
-  L.innerHTML = `<div class="tit"><h1>Tus partidas</h1>${acabadas.length ? `<span class="suave">${String(acabadas.reduce((s, p) => s + punt(p), 0)).replace('.', ',')} de ${acabadas.length}</span>` : ''}</div>${ps.length ? '<div class="rotulo" aria-hidden="true"><span>Puntos</span><span>Rival</span><span>Precisión</span></div>' : '<p>Aún no hay ninguna. Cuando juegues, se guardarán aquí solas.</p>'}
+  const acabadas = ps.filter(p => p.resultado !== '*' && p.tipo !== 'pgn'), fuera = ps.some(p => p.tipo === 'pgn'); // el marcador es de lo jugado aquí
+  L.innerHTML = `<div class="tit"><h1>Tus partidas</h1>${acabadas.length ? `<span class="suave">${String(acabadas.reduce((s, p) => s + puntos(p), 0)).replace('.', ',')} de ${acabadas.length}${fuera ? ' aquí' : ''}</span>` : ''}</div><button class="op" id="importar"><b>Importar partida</b><span>Chess.com, Lichess</span></button>${ps.length ? '<div class="rotulo" aria-hidden="true"><span>Puntos</span><span>Rival</span><span>Precisión</span></div>' : '<p>Aún no hay ninguna. Cuando juegues, se guardarán aquí solas.</p>'}
     <div class="copia"><p class="suave">Tus partidas solo están en este dispositivo. Guarda una copia antes de borrar la app o cambiar de móvil.</p><div class="enlaces"><button id="copia" ${ps.length ? '' : 'disabled'}>Guardar copia</button><button id="recupera" aria-label="Recuperar copia">Recuperar</button><button id="pega" aria-label="Pegar enlace de partida">Pegar enlace</button></div></div>
     <div class="base">${seguir('nueva', 'Nueva partida')}</div>`;
-  $('#nueva').onclick = () => nueva(); $('#copia').onclick = () => copia(ps); $('#recupera').onclick = recupera;
-  $('#pega').onclick = async () => { let t; try { t = await navigator.clipboard.readText(); } catch { return avisa('El navegador no deja pegar aquí'); } if (!await importa(t) && !await invitacion(t)) avisa('Lo que has copiado no es un enlace de partida'); };
+  $('#importar').onclick = importar; $('#nueva').onclick = () => nueva(); $('#copia').onclick = () => copia(ps); $('#recupera').onclick = recupera;
+  $('#pega').onclick = async () => { let t; try { t = await navigator.clipboard.readText(); } catch { return avisa('El navegador no deja pegar aquí'); } const no = await llega(t); if (no) avisa(separa(t).length ? no : 'Lo que has copiado no es un enlace de partida'); };
   for (const p of ps) {
-    const viva = p.resultado === '*', t = viva ? 'A medias' : titulo(p), k = viva ? '–' : { 1: '1', 0.5: '½', 0: '0' }[punt(p)], d = document.createElement('div'); d.className = 'partida';
-    const prec = p.analisis?.precision?.[p.color], n = Math.ceil(p.sans.length / 2);
-    d.innerHTML = `<button class="abre"><span class="pun ${viva || k === '0' ? 'p' : ''}" role="img" aria-label="${t}">${k}</span><span><b>${p.tipo ? esc(p.rival || 'Tu rival') : `Maia ${p.elo}`}</b><span class="suave">${FECHA.format(p.id)}, ${p.color === 'w' ? 'blancas' : 'negras'}, ${n} ${n === 1 ? 'jugada' : 'jugadas'}</span></span><span class="prec ${viva ? 'marcado' : ''}">${viva ? 'Seguir' : prec != null ? `${prec.toFixed(0)}\xa0%` : 'Revisar'}</span></button><button class="borra" aria-label="Borrar partida" title="Borrar">${EQUIS}</button>`;
+    const amedias = viva(p), t = amedias ? 'A medias' : titulo(p), k = glifo(p), d = document.createElement('div'); d.className = 'partida';
+    const prec = p.analisis?.precision?.[p.color];
+    d.innerHTML = `<button class="abre"><span class="pun ${k === '–' || k === '0' ? 'p' : ''}" role="img" aria-label="${t}">${k}</span><span><b>${p.tipo ? esc(p.rival || 'Tu rival') : `Maia ${p.elo}`}</b><span class="suave">${[p.origen, fecha(p.id), p.color === 'w' ? 'blancas' : 'negras', !p.origen && jugadas(p.sans.length)].filter(Boolean).join(', ')}</span></span><span class="prec ${amedias ? 'marcado' : ''}">${amedias ? 'Seguir' : prec != null ? `${prec.toFixed(0)}\xa0%` : 'Revisar'}</span></button><button class="borra" aria-label="Borrar partida" title="Borrar">${EQUIS}</button>`;
     const [abre, borra] = d.children;
-    abre.onclick = () => { P = p; viva ? sigue() : revisa(p); };
+    abre.onclick = () => { P = p; amedias ? sigue() : revisa(p); };
     borra.onclick = async () => { if (!borra.dataset.s) { borra.dataset.s = 1; borra.textContent = '¿Borrar?'; setTimeout(() => { delete borra.dataset.s; borra.innerHTML = EQUIS; }, 3000); return; } await bd.borra(p.id); partidas(); };
     L.insertBefore(d, L.querySelector('.copia'));
   }
@@ -261,10 +264,13 @@ async function copia(ps) { // sin esperas antes de compartir: el móvil solo dej
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   avisa(`Copia descargada: ${n}`);
 }
+function archivo(tipos, alElegir) {
+  $('#archivo')?.remove(); const i = document.createElement('input'); i.type = 'file'; i.id = 'archivo'; i.accept = tipos; i.hidden = true; document.body.append(i); // en el iPhone tiene que estar en la página
+  i.onchange = () => { const f = i.files[0]; i.remove(); if (f) alElegir(f); };
+  i.click();
+}
 function recupera() {
-  $('#archivo')?.remove(); const i = document.createElement('input'); i.type = 'file'; i.id = 'archivo'; i.accept = '.json,application/json'; i.hidden = true; document.body.append(i); // en el iPhone tiene que estar en la página
-  i.onchange = async () => {
-    const f = i.files[0]; i.remove(); if (!f) return;
+  archivo('.json,application/json', async f => {
     avisa('Recuperando…'); await pausa(50);
     try {
       const c = desempaqueta(await f.text()); if (c.error) return avisa(c.error);
@@ -276,8 +282,49 @@ function recupera() {
       nuevas.filter(p => p.sala).forEach(remata); await partidas();
       avisa((nuevas.length ? nuevas.length === 1 ? 'Recuperada 1 partida' : `Recuperadas ${nuevas.length} partidas` : 'No había ninguna partida que recuperar') + (c.malas ? `. ${c.malas} no se han podido leer` : ''));
     } catch (e) { console.error(e); avisa('No se ha podido recuperar: ' + e.message); }
+  });
+}
+
+// ---------- Importar una partida de fuera ----------
+function vestibulo(titulo, html, fen = new Chess().fen(), lado = 'w', nombres) { // cada paso de la importación; en el ordenador, con el tablero al lado
+  P = null; pantalla('importar', true); tab.pinta({ fen, vista: lado }); for (const [z, c] of [['#arriba', otro(lado)], ['#abajo', lado]]) $(z).innerHTML = nombres ? `<b>${esc(nombres[c])}</b>` : '';
+  panel.innerHTML = portada(titulo) + html;
+}
+function importar() {
+  vestibulo('Importar partida', `<p>Abre la partida en Chess.com o Lichess, busca «Compartir» o «Exportar» y copia el PGN: un texto con todas las jugadas.</p>
+    <label class="campo"><span>Pégalo aquí o usa el botón de abajo</span><textarea id="texto" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></label>
+    <p class="mal" id="pero" role="alert" hidden></p>
+    <div class="enlaces"><button id="archivopgn">Abrir un archivo PGN</button></div>
+    <p class="suave">Se analiza en tu dispositivo y se guarda con tus partidas. No cuenta para tu nivel.</p>
+    <div class="base">${seguir('lee', 'Pegar partida')}</div>`);
+  const T = $('#texto'), rotulo = () => { $('#lee').firstChild.data = T.value.trim() ? 'Leer partida' : 'Pegar partida'; $('#pero').hidden = true; };
+  const prueba = async t => { const no = await llega(t); if (no && $('#pero')) { $('#pero').textContent = no + '.'; $('#pero').hidden = false; } };
+  T.oninput = e => { rotulo(); if (e.inputType === 'insertFromPaste') prueba(T.value); };
+  $('#lee').onclick = async () => { if (T.value.trim()) return prueba(T.value); let t; try { t = await navigator.clipboard.readText(); } catch { T.focus(); return avisa('El navegador no deja pegar con el botón: pégalo en el recuadro'); } prueba(t); };
+  $('#archivopgn').onclick = () => archivo('', async f => f.size > 5e6 ? avisa('Ese archivo es demasiado grande') : prueba(await f.text())); // sin tipos: el iPhone no conoce .pgn y no dejaría elegirlo
+}
+// Lo pegado o abierto: un enlace de la app o partidas en PGN. Devuelve por qué no vale, o '' si ya está en la pantalla siguiente.
+async function llega(texto) {
+  if (await importa(texto) || await invitacion(texto)) return '';
+  const l = separa(texto); if (l.length > 1) return eligeCual(l), '';
+  const p = l.length ? comprueba(l[0]) : { error: porQueNo(texto) }; if (!p.error) await eligeLado(p); return p.error ?? '';
+}
+const VARIAS = 300; // las que se enseñan de un archivo con muchas
+function eligeCual(l) {
+  vestibulo('Elige la partida', `<p>Hay ${l.length} partidas${l.length > VARIAS ? ` y aquí salen las ${VARIAS} primeras` : ''}.</p><div style="border-top:var(--raya)">${l.slice(0, VARIAS).map((p, i) => `<div class="partida"><button class="abre sola" data-cual="${i}"><span><b>${esc(p.nombres.w || 'Blancas')} – ${esc(p.nombres.b || 'Negras')}</b><span class="suave">${[p.origen, p.fecha && fecha(p.fecha), jugadas(p.tokens.length)].filter(Boolean).join(', ')}</span></span><span class="prec">${{ '1/2-1/2': '½-½', '*': '–' }[p.resultado] ?? p.resultado}</span></button></div>`).join('')}</div>`);
+  panel.querySelectorAll('[data-cual]').forEach(b => b.onclick = () => { const p = comprueba(l[+b.dataset.cual]); p.error ? avisa(p.error) : eligeLado(p); });
+}
+async function eligeLado(p) {
+  const ps = await trae(); if (!ps) return; const bando = { w: 'Blancas', b: 'Negras' }, nombres = { w: p.nombres.w || 'Blancas', b: p.nombres.b || 'Negras' }; let yo = miColor(p, ps);
+  vestibulo(p.nombres.w || p.nombres.b ? '¿Quién eres?' : '¿Con qué color jugabas?', `<div class="ops">${['w', 'b'].map(c => `<button class="op" data-lado="${c}"><b>${esc(nombres[c])}</b><span>${[p.nombres[c] && bando[c], p.elos[c]].filter(Boolean).join(', ')}</span></button>`).join('')}</div>
+    <p class="suave">${[p.origen, p.fecha && fecha(p.fecha), jugadas(p.sans.length), { '1-0': 'ganaron las blancas', '0-1': 'ganaron las negras', '1/2-1/2': 'tablas', '*': 'sin terminar' }[p.resultado]].filter(Boolean).join(', ')}.</p>
+    <div class="base">${seguir('analiza', 'Analizar partida', yo ? '' : 'disabled')}</div>`, p.fen, yo ?? 'w', nombres);
+  elegido('lado', yo); panel.querySelectorAll('[data-lado]').forEach(b => b.onclick = () => { elegido('lado', yo = b.dataset.lado); $('#analiza').disabled = false; });
+  $('#analiza').onclick = async e => {
+    e.currentTarget.onclick = null; const q = aPartida(p, yo), ya = ps.find(x => misma(x, q)); // la misma no se repite: se queda con el lado que se diga ahora y su análisis
+    if (ya) { q.id = ya.id; if (ya.analisis) q.analisis = ya.analisis; avisa('Ya la tenías en tus partidas'); } else while (ps.some(x => x.id === q.id)) q.id++;
+    await bd.guarda(q).catch(e => avisa('No se ha podido guardar: ' + e.message)); revisa(q);
   };
-  i.click();
 }
 
 // ---------- Enviar y recibir una partida ----------
@@ -462,14 +509,14 @@ function montaRevision() {
     <svg class="grafica" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Probabilidad de ganar de las blancas durante la partida">${cols}<line x1="0" x2="100" y1="50" y2="50" stroke="var(--tinta)" stroke-width="1" vector-effect="non-scaling-stroke" stroke-dasharray="2 5"/>
     ${cl.map((c, i) => MALAS.has(c.clase) && ms[i].color === mio ? raya(100 * (i + 1) / n, 84, 'var(--rojo)', 3) : '').join('')}${raya(0, 0, 'var(--tinta)', 2.4, 'id="aguja"')}</svg>
     <div class="jugadas">${filas(P.sans, cl)}</div><h2>Resumen</h2>
-    <div class="notas"><span>${esc(rev.apertura.replace(/^\w+ /, ''))}</span><b>Tú</b><b>${esc(nombreRival())}</b><span class="total">Precisión</span><b class="total">${num(pr[mio])}</b><b class="total">${num(pr[otro(mio)])}</b>
+    <div class="notas"><span>${esc(rev.apertura.replace(/^\w+ /, ''))}</span><b>Tú</b><b><span>${esc(nombreRival())}</span></b><span class="total">Precisión</span><b class="total">${num(pr[mio])}</b><b class="total">${num(pr[otro(mio)])}</b>
     ${Object.keys(CLASES).filter(k => k !== 'forzada' && (cuenta(k, 'w') || cuenta(k, 'b'))).map(k => `<div>${CLASES[k].nombre} ${signo(k)}</div><b>${cuenta(k, mio)}</b><b>${cuenta(k, otro(mio))}</b>`).join('')}</div>
     <div class="enlaces">${mesa() ? `<button id="envia">Enviar partida a ${esc(P.rival)}</button>` : ''}<button id="pgn">Copiar partida (PGN)</button></div>`;
   panel.querySelectorAll('.jugadas button').forEach(b => b.onclick = () => va(+b.dataset.i));
   panel.querySelector('.grafica').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); va(Math.round((e.clientX - r.left) / r.width * n) - 1); };
   panel.querySelectorAll('[data-n]').forEach(b => b.onclick = () => navega(b.dataset.n));
   if (mesa()) $('#envia').onclick = envia;
-  $('#pgn').onclick = async () => { const j = new Chess(), el = P.tipo ? nombreRival() : `Maia ${P.elo}`; j.setHeader('White', mio === 'w' ? 'Yo' : el); j.setHeader('Black', mio === 'b' ? 'Yo' : el); j.setHeader('Result', P.resultado); P.sans.forEach(s => j.move(s)); try { await navigator.clipboard.writeText(j.pgn()); avisa('Partida copiada'); } catch { avisa('El navegador no deja copiar aquí'); } };
+  $('#pgn').onclick = async () => { const j = new Chess(), el = P.tipo ? nombreRival() : `Maia ${P.elo}`, yo = P.tipo === 'pgn' && P.yo || 'Yo'; j.setHeader('White', mio === 'w' ? yo : el); j.setHeader('Black', mio === 'b' ? yo : el); j.setHeader('Result', P.resultado); P.sans.forEach(s => j.move(s)); try { await navigator.clipboard.writeText(j.pgn()); avisa('Partida copiada'); } catch { avisa('El navegador no deja copiar aquí'); } };
 }
 function navega(n) {
   if (vista === 'jugar') { if (P?.sans.length) mira(n === 'ini' ? -1 : n === 'fin' ? Infinity : (ojo ?? P.sans.length - 1) + +n); return; }
@@ -491,7 +538,7 @@ function va(i) {
   $('#aguja').setAttribute('x1', 100 * (i + 1) / n); $('#aguja').setAttribute('x2', 100 * (i + 1) / n);
   marca(i); jugadores(P.color, false, ms.slice(0, i + 1));
   const F = $('#ficha');
-  if (i < 0) { tab.pinta({ fen: ms[0].before, vista: P.color }); $('#aguja').setAttribute('stroke', 'var(--tinta)'); F.innerHTML = nota(P.resultado === '1/2-1/2' ? '½' : +(titulo(P) === 'Has ganado'), '', `<h2>${titulo(P)}</h2>${P.motivo ? `<p>${esc(P.motivo)}.</p>` : ''}<p>Avanza jugada a jugada o ve directo a tus fallos con «Mi siguiente fallo».</p>`); return reserva(); }
+  if (i < 0) { tab.pinta({ fen: ms[0].before, vista: P.color }); $('#aguja').setAttribute('stroke', 'var(--tinta)'); F.innerHTML = nota(glifo(P), '', `<h2>${titulo(P)}</h2>${P.motivo ? `<p>${esc(P.motivo)}.</p>` : ''}<p>Avanza jugada a jugada o ve directo a tus fallos con «Mi siguiente fallo».</p>${P.tipo === 'pgn' ? `<p class="suave">${P.origen ? `De ${P.origen}, ${fecha(P.id)}` : 'Partida importada'}. No cuenta para tu nivel.</p>` : ''}`); return reserva(); }
   const m = ms[i], c = cl[i], C = CLASES[c.clase], mala = MALAS.has(c.clase), otra = c.mejor && c.mejor !== m.lan, u = c.mejor;
   tab.pinta({ fen: m.after, vista: P.color, ultima: m, jaque: rey(new Chess(m.after)), insignia: { sq: m.to, signo: C.signo, color: C.color }, flechas: mala && otra ? [{ from: u.slice(0, 2), to: u.slice(2, 4), color: '#23694b' }] : [] });
   $('#aguja').setAttribute('stroke', mala ? 'var(--rojo)' : 'var(--tinta)');
@@ -514,9 +561,9 @@ function pintaLinea(k) {
 }
 
 document.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => b.dataset.ir === 'acerca' ? pantalla('acerca') : b.dataset.ir === 'partidas' ? partidas() : vista === 'jugar' && P?.resultado === '*' ? null : retoma());
-async function retoma() { const ps = await trae(); if (!ps) return; const v = ps.find(p => p.resultado === '*'); if (v) { P = v; sigue(); } else nueva(ps); }
+async function retoma() { const ps = await trae(); if (!ps) return; const v = ps.find(viva); if (v) { P = v; sigue(); } else nueva(ps); }
 tab.el.addEventListener('click', () => { if (vista === 'jugar' && ojo !== null) mira(Infinity); }); // tocar el tablero mientras repasas te devuelve a la partida
-addEventListener('keydown', e => { if (e.target.matches('input')) return; const n = { ArrowLeft: '-1', ArrowRight: '1', Home: 'ini', End: 'fin' }[e.key]; if (n && !(vista === 'revision' && n === 'fin')) { e.preventDefault(); navega(n); } });
+addEventListener('keydown', e => { if (e.target.matches('input, textarea')) return; const n = { ArrowLeft: '-1', ArrowRight: '1', Home: 'ini', End: 'fin' }[e.key]; if (n && !(vista === 'revision' && n === 'fin')) { e.preventDefault(); navega(n); } });
 
 const traeLibro = fetch(new URL('../vendor/aperturas.json', import.meta.url)).then(r => r.json()).catch(e => { console.error('Sin libro de aperturas', e); return {}; }).then(l => { libro = l; }); // solo hace falta en la revisión: la app no la espera
 try { const e = await bd.ajuste('elige'); if (e) elige = { ...elige, ...e }; miElo = await bd.ajuste('miElo') ?? null; if (!await porEnlace()) { if (location.hash === '#acerca') pantalla('acerca'); else if (location.hash === '#partidas') { history.replaceState(null, '', location.pathname + location.search); await partidas(); } else await retoma(); } (await bd.todas()).filter(p => p.sala && p.id !== P?.id).forEach(remata); } catch (e) { console.error(e); nueva(); avisa('Este navegador no deja guardar partidas.'); }

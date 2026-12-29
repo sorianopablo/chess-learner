@@ -1,10 +1,10 @@
 # Chess Learner
 
-App web para aprender ajedrez: juegas contra un rival de nivel humano ajustable y luego revisas la partida, con cada jugada etiquetada y explicada en español. Todo corre en tu dispositivo, salvo las partidas entre dos móviles, que usan un pequeño servicio.
+App web para aprender ajedrez: juegas contra un rival de nivel humano ajustable y luego revisas la partida, con cada jugada etiquetada y explicada en español. También puedes importar y revisar las que has jugado en Chess.com o Lichess. Todo corre en tu dispositivo, salvo las partidas entre dos móviles, que usan un pequeño servicio.
 
 - Web: https://chess-learner.pages.dev
 - Abrir en local: `./abrir` (con `--movil`, también desde el iPhone en la misma WiFi).
-- Pruebas: `node --test tests/*.test.mjs` y `node tests/navegador.mjs <carpeta> [movil|extras|ahogado|acerca|repaso|nivel|mesa|copia]` (usa Chrome). Partida entre dos móviles: `node tests/lejos.mjs <carpeta>`; para jugarla en local, `node tests/servicio.mjs 8377`.
+- Pruebas: `node --test tests/*.test.mjs` y `node tests/navegador.mjs <carpeta> [movil|extras|ahogado|acerca|repaso|nivel|mesa|copia|pgn]` (usa Chrome). Partida entre dos móviles: `node tests/lejos.mjs <carpeta>`; para jugarla en local, `node tests/servicio.mjs 8377`.
 
 ## Cómo está hecho
 Sin dependencias ni compilación: HTML, CSS y módulos JS.
@@ -23,6 +23,7 @@ Sin dependencias ni compilación: HTML, CSS y módulos JS.
 | `functions/api/partida/` | Servicio de esas partidas: Cloudflare Pages Functions con una base D1 enlazada como `DB` |
 | `js/almacen.js` | Partidas en IndexedDB |
 | `js/copia.js` | Copia de seguridad del historial en un archivo |
+| `js/pgn.js` | Importar partidas de Chess.com, Lichess u otros programas (PGN) |
 
 Las etiquetas usan los umbrales publicados por chess.com sobre la curva de probabilidad de Lichess, así que se parecen a las de chess.com pero no son idénticas. «Brillante», «Genial» y «Ocasión perdida» son reglas propias: chess.com no publica las suyas.
 
