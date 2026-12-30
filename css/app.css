@@ -105,6 +105,7 @@ input[type=range]:focus-visible { outline-offset: 0; }
 /* Partidas guardadas */
 #lista { display: flex; flex-direction: column; }
 .tit { display: flex; align-items: baseline; justify-content: space-between; padding: 22px var(--m) 16px; } #lista > .op { border-top: var(--raya); } #lista > .op + p { padding-top: 14px; } #lista > p { padding: 0 var(--m) 16px; }
+.filtro { display: flex; padding: 0 calc(var(--m) - 9px); } .filtro button { height: 48px; padding: 0; } .filtro b { font-weight: 600; padding: 2px 9px; }
 .partida, .rotulo { display: grid; grid-template-columns: minmax(0, 1fr) auto; border-bottom: var(--raya); } .rotulo { grid-template-columns: 58px 1fr auto; padding: 0 var(--m); font-size: 13px; line-height: 27px; color: var(--suave); border-top: var(--trazo); border-bottom: var(--trazo); }
 .partida .abre { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; height: 66px; padding: 0 0 0 var(--m); text-align: left; line-height: 1.35; } .partida .abre b { font-weight: 700; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .partida .suave { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .partida .abre.sola { grid-template-columns: minmax(0, 1fr) auto; padding-right: var(--m); }
 .pun { font-size: 36px; line-height: 1; font-weight: 750; font-stretch: 80%; } .pun.p { color: var(--suave); font-weight: 400; } .prec { font-weight: 600; padding-left: 8px; } .prec.marcado { margin-left: 8px; padding: 2px 9px; }
@@ -129,7 +130,7 @@ input[type=range]:focus-visible { outline-offset: 0; }
   .revisa .jugadas { max-height: 490px; } .revisa .tira { border-top: var(--trazo); }
   .jugando #panel > :first-child { border-top: var(--raya); }
 }
-@media (max-width: 340px) { #importar span { display: none; } }
+@media (max-width: 340px) { #importar span { display: none; } .filtro b { font-size: 15px; padding: 2px 7px; } .filtro { padding: 0 calc(var(--m) - 7px); } }
 @media (max-width: 380px) { .pie .an, .tira .an, .enlaces button { font-size: 16px; } .cab h1 { font-size: 38px; } .cab h1.largo { font-size: 26px; } }
 @media (max-width: 350px) { nav { gap: 18px; } .cab svg { height: 70%; } .pie button, .tira button { flex-basis: 40px; } .pie .an, .tira .an { font-size: 14px; } }
 /* Móviles bajos: abajo se queda fijo solo el botón principal, para que se lea cómo ha acabado la partida */

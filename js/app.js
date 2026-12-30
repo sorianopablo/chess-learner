@@ -104,7 +104,7 @@ function preguntaNivel() {
   panel.querySelectorAll('[data-nivel]').forEach(b => b.onclick = () => { pon(v = +b.dataset.nivel); pinta(); });
   $('#guardanivel').onclick = () => { miElo = v; bd.ajuste('miElo', v).catch(() => {}); nueva(); };
 }
-function elegido(que, v) { panel.querySelectorAll(`[data-${que}]`).forEach(b => { const si = b.dataset[que] === v; b.classList.toggle('si', si); b.setAttribute('aria-pressed', si); }); }
+function elegido(que, v, donde = panel) { donde.querySelectorAll(`[data-${que}]`).forEach(b => { const si = b.dataset[que] === v; b.classList.toggle('si', si); b.setAttribute('aria-pressed', si); }); }
 const REYES = { w: ['w'], azar: ['w', 'b'], b: ['b'] };
 async function nueva(ps) {
   if (miElo === null) return preguntaNivel();
@@ -238,16 +238,19 @@ async function leToca() {
 const EQUIS = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3L13 13M13 3L3 13"/></svg>';
 const [DIA, DIA_ANO] = [{}, { year: '2-digit' }].map(x => new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', ...x })), fecha = ms => (new Date(ms).getFullYear() === new Date().getFullYear() ? DIA : DIA_ANO).format(ms);
 const jugadas = n => (n = Math.ceil(n / 2), `${n} ${n === 1 ? 'jugada' : 'jugadas'}`), puntos = p => p.resultado === '1/2-1/2' ? .5 : +(titulo(p) === 'Has ganado'), glifo = p => p.resultado === '*' ? '–' : { 1: '1', 0.5: '½', 0: '0' }[puntos(p)];
+// Qué partidas se ven: todas ('') o solo las de un grupo. Se mantiene mientras la app está abierta.
+const GRUPOS = [['maia', 'Maia'], ['gente', 'Personas'], ['fuera', 'Importadas']], grupo = p => !p.tipo ? 'maia' : p.tipo === 'pgn' ? 'fuera' : 'gente'; let filtro = '';
 async function partidas() {
-  const L = $('#lista'), ps = await trae(); if (!ps) return; pantalla('partidas');
-  const acabadas = ps.filter(p => p.resultado !== '*' && p.tipo !== 'pgn'), fuera = ps.some(p => p.tipo === 'pgn'); // el marcador es de lo jugado aquí
-  L.innerHTML = `<div class="tit"><h1>Tus partidas</h1>${acabadas.length ? `<span class="suave">${String(acabadas.reduce((s, p) => s + puntos(p), 0)).replace('.', ',')} de ${acabadas.length}${fuera ? ' aquí' : ''}</span>` : ''}</div><button class="op" id="importar"><b>Importar partida</b><span>Chess.com, Lichess</span></button>${ps.length ? '<div class="rotulo" aria-hidden="true"><span>Puntos</span><span>Rival</span><span>Precisión</span></div>' : '<p>Aún no hay ninguna. Cuando juegues, se guardarán aquí solas.</p>'}
+  const L = $('#lista'), ps = await trae(); if (!ps) return; const hay = GRUPOS.filter(([c]) => ps.some(p => grupo(p) === c));
+  if (hay.length < 2 || !hay.some(([c]) => c === filtro) || (P && grupo(P) !== filtro && /jugar|revision/.test(vista))) filtro = ''; // la partida de la que se viene siempre está en la lista
+  pantalla('partidas');
+  L.innerHTML = `<div class="tit"><h1>Tus partidas</h1><span class="suave"></span></div><button class="op" id="importar"><b>Importar partida</b><span>Chess.com, Lichess</span></button>${hay.length > 1 ? `<div class="filtro" role="group" aria-label="Qué partidas ver">${[['', 'Todas'], ...hay].map(([c, t]) => `<button data-grupo="${c}"><b>${t}</b></button>`).join('')}</div>` : ''}${ps.length ? '<div class="rotulo" aria-hidden="true"><span>Puntos</span><span>Rival</span><span>Precisión</span></div>' : '<p>Aún no hay ninguna. Cuando juegues, se guardarán aquí solas.</p>'}
     <div class="copia"><p class="suave">Tus partidas solo están en este dispositivo. Guarda una copia antes de borrar la app o cambiar de móvil.</p><div class="enlaces"><button id="copia" ${ps.length ? '' : 'disabled'}>Guardar copia</button><button id="recupera" aria-label="Recuperar copia">Recuperar</button><button id="pega" aria-label="Pegar enlace de partida">Pegar enlace</button></div></div>
     <div class="base">${seguir('nueva', 'Nueva partida')}</div>`;
   $('#importar').onclick = importar; $('#nueva').onclick = () => nueva(); $('#copia').onclick = () => copia(ps); $('#recupera').onclick = recupera;
   $('#pega').onclick = async () => { let t; try { t = await navigator.clipboard.readText(); } catch { return avisa('El navegador no deja pegar aquí'); } const no = await llega(t); if (no) avisa(separa(t).length ? no : 'Lo que has copiado no es un enlace de partida'); };
-  for (const p of ps) {
-    const amedias = viva(p), t = amedias ? 'A medias' : titulo(p), k = glifo(p), d = document.createElement('div'); d.className = 'partida';
+  const lista = []; for (const p of ps) {
+    const amedias = viva(p), t = amedias ? 'A medias' : titulo(p), k = glifo(p), d = document.createElement('div'); d.className = 'partida'; lista.push([p, d]);
     const prec = p.analisis?.precision?.[p.color];
     d.innerHTML = `<button class="abre"><span class="pun ${k === '–' || k === '0' ? 'p' : ''}" role="img" aria-label="${t}">${k}</span><span><b>${p.tipo ? esc(p.rival || 'Tu rival') : `Maia ${p.elo}`}</b><span class="suave">${[p.origen, fecha(p.id), p.color === 'w' ? 'blancas' : 'negras', !p.origen && jugadas(p.sans.length)].filter(Boolean).join(', ')}</span></span><span class="prec ${amedias ? 'marcado' : ''}">${amedias ? 'Seguir' : prec != null ? `${prec.toFixed(0)}\xa0%` : 'Revisar'}</span></button><button class="borra" aria-label="Borrar partida" title="Borrar">${EQUIS}</button>`;
     const [abre, borra] = d.children;
@@ -255,6 +258,12 @@ async function partidas() {
     borra.onclick = async () => { if (!borra.dataset.s) { borra.dataset.s = 1; borra.textContent = '¿Borrar?'; setTimeout(() => { delete borra.dataset.s; borra.innerHTML = EQUIS; }, 3000); return; } await bd.borra(p.id); partidas(); };
     L.insertBefore(d, L.querySelector('.copia'));
   }
+  const filtra = () => { // solo se esconden filas: nada se rehace ni se mueve
+    const ve = p => !filtro || grupo(p) === filtro, l = ps.filter(p => p.resultado !== '*' && ve(p) && (filtro || p.tipo !== 'pgn')); for (const [p, d] of lista) d.hidden = !ve(p);
+    L.querySelector('.tit .suave').textContent = l.length ? `${String(l.reduce((s, p) => s + puntos(p), 0)).replace('.', ',')} de ${l.length}${!filtro && ps.some(p => p.tipo === 'pgn') ? ' aquí' : ''}` : ''; // en «Todas», el marcador es de lo jugado aquí
+    elegido('grupo', filtro, L);
+  };
+  filtra(); L.querySelectorAll('[data-grupo]').forEach(b => b.onclick = () => { filtro = b.dataset.grupo; filtra(); });
 }
 // La copia es un archivo: en el móvil se elige dónde dejarlo (Archivos, un mensaje…) y en el ordenador va a Descargas.
 async function copia(ps) { // sin esperas antes de compartir: el móvil solo deja hacerlo justo al tocar
@@ -279,7 +288,7 @@ function recupera() {
         if (c.ajustes.elige) bd.ajuste('elige', elige = { ...elige, ...c.ajustes.elige }).catch(() => {});
         if (c.ajustes.miElo) bd.ajuste('miElo', miElo = c.ajustes.miElo).catch(() => {});
       }
-      nuevas.filter(p => p.sala).forEach(remata); await partidas();
+      nuevas.filter(p => p.sala).forEach(remata); filtro = ''; await partidas();
       avisa((nuevas.length ? nuevas.length === 1 ? 'Recuperada 1 partida' : `Recuperadas ${nuevas.length} partidas` : 'No había ninguna partida que recuperar') + (c.malas ? `. ${c.malas} no se han podido leer` : ''));
     } catch (e) { console.error(e); avisa('No se ha podido recuperar: ' + e.message); }
   });
