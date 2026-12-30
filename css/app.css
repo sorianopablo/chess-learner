@@ -105,6 +105,12 @@ details ol { margin: 0; padding: 0 var(--m) 0 calc(var(--m) + 22px); } details l
 .notas > :nth-child(-n+3) { border-bottom: var(--trazo); font-size: 15px; font-weight: 400; color: var(--suave); } .notas > b > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: min(104px, 24vw); } .notas > .total { min-height: 46px; font-size: 22px; font-weight: 750; }
 .progreso { height: 10px; margin: 0 var(--m) 16px; border: var(--trazo); } .progreso i { display: block; height: 100%; width: 0; background: var(--tinta); transition: width .3s; }
 
+/* Aprender */
+.aperturas { border-top: var(--raya); } .aperturas > div { display: flex; } .aperturas .op { flex: 1; min-width: 0; } .ver { flex: none; padding: 0 var(--m) 0 16px; height: 48px; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 5px; border-bottom: var(--raya); border-left: var(--raya); } .aperturas + p { padding-top: 12px !important; }
+.planes { padding: 0 var(--m); } .planes p { padding: 9px 0; border-top: var(--raya); }
+.aprende .acaba { justify-content: space-between; min-height: 46px; padding-bottom: 2px; } .aprende .acaba h1 { font-size: 24px; } .acaba .enlace { flex: none; min-height: 44px; }
+#consejo { min-height: 94px; padding: 0 var(--m) 10px; font-size: 16px; line-height: 1.35; } #consejo small { display: block; color: var(--suave); font-size: 14px; }
+
 /* Partidas guardadas */
 #lista { display: flex; flex-direction: column; }
 .tit { display: flex; align-items: baseline; justify-content: space-between; padding: 22px var(--m) 16px; } #lista > .op { border-top: var(--raya); } #lista > .op + p { padding-top: 14px; } #lista > p { padding: 0 var(--m) 16px; }
@@ -135,16 +141,20 @@ details ol { margin: 0; padding: 0 var(--m) 0 calc(var(--m) + 22px); } details l
 }
 @media (max-width: 340px) { #importar span { display: none; } .filtro b { font-size: 15px; padding: 2px 7px; } .filtro { padding: 0 calc(var(--m) - 7px); } }
 @media (max-width: 380px) { .pie .an, .tira .an, .enlaces button { font-size: 16px; } .cab h1 { font-size: 38px; } .cab h1.largo { font-size: 26px; } }
-@media (max-width: 350px) { nav { gap: 18px; } .cab svg { height: 70%; } .pie button, .tira button { flex-basis: 40px; } .pie .an, .tira .an { font-size: 14px; } }
+@media (max-width: 400px) { nav { gap: 0; flex: 1; justify-content: space-between; } }
+@media (max-width: 380px) { nav { font-size: 16px; } }
+@media (max-width: 350px) { nav { font-size: 15px; } .aperturas .op > span { font-size: 13px; padding-left: 4px; } .aperturas .op > b, .planes { font-size: 16px; } .cab svg { height: 70%; } .pie button, .tira button { flex-basis: 40px; } .pie .an, .tira .an { font-size: 14px; } }
 /* Móviles bajos: abajo se queda fijo solo el botón principal, para que se lea cómo ha acabado la partida */
 @media (max-width: 820px) and (max-height: 760px) { .base:has(.pie + .pri) { display: contents; } .pie:has(+ .pri) { margin-top: auto; } .pie + .pri { position: sticky; bottom: 0; z-index: 4; } }
 @media (hover: hover) { button:not(:disabled, .pri, nav button):hover { background-color: rgb(27 28 29 / .06); } .jugadas button:not(:disabled):hover { background-color: #e6e6e0; } .pri:hover { background: #34363a; } nav :hover { color: var(--tinta); } .promocion button:hover { background-color: var(--marca) !important; } }
+/* Y aprendiendo, lo que se dice pesa más que los nombres y la planilla */
+@media (max-width: 820px) and (max-height: 760px) { .justo #arriba, .justo #abajo, .aprende .jugadas, .aprende #consejo small { display: none; } .justo #fila { border-top: 0; } .aprende #consejo { min-height: 76px; padding-bottom: 6px; } .base.junta:has(.pie + .pri) { display: flex; border-top: var(--grueso); } .junta .pie { flex: 1 1 0; margin: 0; border: 0; } .junta .pri { flex: 2 1 0; } }
 /* Ordenador: el tablero a un lado y la hoja al otro, a la misma altura */
 @media (min-width: 821px) {
   body { --lado: min(calc(100dvh - 160px), calc(100vw - 500px), 760px); --m: 16px; } header > div { max-width: calc(var(--lado) + 512px); padding: 0 24px; }
   main { display: grid; grid-template-columns: auto minmax(320px, 420px); gap: 40px; justify-content: center; align-items: start; padding: 12px 24px 16px; }
   .jugador { padding: 0; } #fila { display: flex; border: var(--grueso); } #barra { width: 20px; border-right: var(--grueso); }
-  #panel { margin-top: 40px; height: calc(var(--lado) + 4px); overflow: auto; border-top: var(--grueso); border-bottom: var(--grueso); } .cab { height: 116px; } .cab h1 { font-size: 40px; padding-bottom: 14px; } .cab h1.largo { font-size: 26px; } .op { height: 44px; }
+  #panel { margin-top: 40px; height: calc(var(--lado) + 4px); overflow: auto; border-top: var(--grueso); border-bottom: var(--grueso); } .cab { height: 116px; } .cab h1 { font-size: 40px; padding-bottom: 14px; } .cab h1.largo { font-size: 26px; } .op, .ver { height: 44px; }
   .portada #panel { margin-top: 0; border-top: 0; height: calc(var(--lado) + 84px); }
   .tira { position: sticky; top: 0; z-index: 3; } .revisa .jugadas { max-height: 322px; }
   #lista { grid-column: 1 / -1; width: min(720px, 100%); margin: 0 auto; } #aviso { bottom: 28px; }

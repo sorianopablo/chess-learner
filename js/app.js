@@ -10,6 +10,7 @@ import { motivoPara, codifica, descifra } from './compartir.js';
 import { finDe, pendiente } from './lejos.js';
 import { empaqueta, desempaqueta, faltan } from './copia.js';
 import { separa, comprueba, aPartida, misma, miColor, porQueNo, enlaceDe, aparato } from './pgn.js';
+import { APERTURAS, apertura, prepara, situacion, dirige, sorteaApertura, juzga, juzgaCon, consejo, pista, razon, resumen, pendientes } from './aprender.js';
 
 const $ = s => document.querySelector(s), panel = $('#panel');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -19,7 +20,7 @@ const dibujo = d => `<svg width="22" height="22" viewBox="0 0 24 24" fill="curre
 const ICO = { ini: dibujo('<path d="M6 5v14"/><path d="M18 6v12l-8-6z"/>'), ant: dibujo('<path d="M16 5.5v13l-9-6.5z"/>'), sig: dibujo('<path d="M8 5.5v13l9-6.5z"/>'), cierra: dibujo('<path d="M6 6L18 18M18 6L6 18"/>'), menos: dibujo('<path d="M3 12H21"/>'), mas: dibujo('<path d="M3 12H21M12 3V21"/>') };
 const PASOS = `<button data-n="ini" aria-label="Ir al principio">${ICO.ini}</button><button data-n="-1" aria-label="Jugada anterior">${ICO.ant}</button><button data-n="1" aria-label="Jugada siguiente">${ICO.sig}</button>`;
 const seguir = (id, t, mas = '') => `<button class="pri" id="${id}" ${mas}>${t}${ICO.sig}</button>`; // el botón principal de cada pantalla, abajo del todo
-const portada = t => `<div class="cab"><h1 class="${t.length > 20 ? 'largo' : ''}">${esc(t)}</h1><svg viewBox="34 34 461.6 414" aria-hidden="true"><use href="#caballo"/></svg></div>`;
+const portada = t => `<div class="cab"><h1 class="${t.length > 20 || /\S{8}/.test(t) ? 'largo' : ''}">${esc(t)}</h1><svg viewBox="34 34 461.6 414" aria-hidden="true"><use href="#caballo"/></svg></div>`;
 const signo = c => `<em role="img" aria-label="${CLASES[c].nombre}" style="color:${CLASES[c].color}">${CLASES[c].suelto}</em>`;
 const LLAMA = new Set([...MALAS, 'brillante', 'genial']); // en la planilla solo se anota lo que llama la atención
 const numero = (i, san) => `${Math.floor(i / 2) + 1}${i % 2 ? '…' : '.'} ${sanEs(san)}`;
@@ -39,7 +40,9 @@ let miElo = null;        // nivel de quien juega en este dispositivo; null = aú
 let ojo = null;          // jugada que se está repasando a mitad de partida (-1 = inicio); null = posición actual
 let pensando = false;
 const lejos = () => P?.tipo === 'lejos'; // cada persona en su móvil, con el servicio en medio
-const nombreRival = () => P?.tipo ? P.rival || 'tu rival' : 'Maia';
+const deApertura = p => p?.tipo === 'aprende' && !!apertura(p.apertura), aprende = () => deApertura(P); // partida para entrenar una apertura: contra Maia, que se deja llevar a ella, y con correcciones
+const persona = p => !!p?.tipo && p.tipo !== 'aprende'; // enfrente hay alguien, no Maia
+const nombreRival = () => persona(P) ? P.rival || 'tu rival' : 'Maia';
 let hilo = 0, toque = () => {}, corte = '', abierta = null; // conexión con el servicio: la vuelta en curso, cómo despertarla, qué avisar y con qué partida
 const mesa = () => P?.tipo === 'mesa';   // dos personas en el mismo móvil, una a cada lado
 let acabando = null, tablas = null;      // en la mesa: quién ha abierto «Acabar» y quién ha ofrecido tablas
@@ -50,13 +53,13 @@ function rey(j) { if (!j.inCheck()) return null; for (const f of j.board()) for 
 // Las partidas se leen antes de cambiar de pantalla, para que no asome a medias. Da null si mientras tanto se ha pedido otra: manda la última.
 let ida = 0; const trae = async () => { const n = ++ida, ps = await bd.todas(); return n === ida ? ps : null; };
 function pantalla(v, inicio = false) { // inicio: pantallas sin partida todavía; en el móvil van sin tablero
-  vista = v; ida++; turno++; hilo++; toque(); corte = ''; ojo = null; if (abierta) { remata(abierta); abierta = null; } tab.el.classList.remove('pasado'); panel.style.removeProperty('--alto'); rev?.equipo?.cierra(); if (v !== 'revision') rev = null;
-  document.body.classList.toggle('revisa', v === 'revision'); document.body.classList.toggle('portada', inicio); document.body.classList.remove('jugando'); scrollTo(0, document.body.scrollTop = 0); // en el móvil se desliza body; en el ordenador, la página
+  vista = v; ida++; turno++; hilo++; toque(); corte = ''; ojo = null; if (abierta) { remata(abierta); abierta = null; } tab.el.classList.remove('pasado'); panel.style.removeProperty('--alto'); rev?.equipo?.cierra(); if (v !== 'revision') rev = null; estudio = ejercicio = null; cierraMaestro();
+  document.body.classList.toggle('revisa', v === 'revision'); document.body.classList.toggle('portada', inicio); document.body.classList.remove('jugando', 'aprende', 'justo'); scrollTo(0, document.body.scrollTop = 0); // en el móvil se desliza body; en el ordenador, la página
   const cara = v === 'jugar' && mesa(); document.body.classList.toggle('cara', cara); despierta(cara || (v === 'jugar' && lejos() && P.resultado === '*')); acabando = tablas = null;
   for (const z of ['#arriba', '#abajo']) $(z).classList.remove('toca', 'fin');
   const texto = v === 'acerca'; $('main').hidden = texto; $('#sobre').hidden = !texto; if (texto !== (location.hash === '#acerca')) history.replaceState(null, '', texto ? '#acerca' : location.pathname + location.search); // así, al volver de leer una licencia, sigue aquí
   $('#mesa').hidden = v === 'partidas' || texto; panel.hidden = v === 'partidas' || texto || cara; $('#lista').hidden = v !== 'partidas'; $('#barra').hidden = v !== 'revision';
-  document.querySelectorAll('[data-ir]').forEach(b => b.classList.toggle('aqui', b.dataset.ir === (v === 'revision' || v === 'importar' ? 'partidas' : v)));
+  document.querySelectorAll('[data-ir]').forEach(b => b.classList.toggle('aqui', b.dataset.ir === (v === 'revision' || v === 'importar' ? 'partidas' : v === 'jugar' && aprende() ? 'aprender' : v)));
 }
 // Con el móvil en la mesa, que no se apague la pantalla mientras alguien piensa.
 let vela = null, velar = false;
@@ -86,14 +89,14 @@ function comidas(color, { comidas, dif }) {
 }
 function jugadores(abajo, piensa, ms = []) {
   const lado = c => P ? `<i>${c === 'w' ? 'Blancas' : 'Negras'}</i>` : '', mio = P?.color ?? 'w', mat = material(ms), elo = n => (n ? ` <small>${n}</small>` : ''), yo = lado(mio) + '<b>Tú</b>' + elo(P?.eloYo);
-  const el = P?.tipo ? `${corte ? '' : lado(otro(mio))}<b>${esc(P.rival || 'Tu rival')}</b>${elo(P.eloRival)}${corte ? `<small class="piensa">${corte}</small>` : ''}` : `${lado(otro(mio))}<b>Maia</b> <small>${P?.elo ?? elige.elo}</small>${piensa ? '<small class="piensa">pensando…</small>' : ''}`;
+  const el = persona(P) ? `${corte ? '' : lado(otro(mio))}<b>${esc(P.rival || 'Tu rival')}</b>${elo(P.eloRival)}${corte ? `<small class="piensa">${corte}</small>` : ''}` : `${lado(otro(mio))}<b>Maia</b> <small>${P?.elo ?? elige.elo}</small>${piensa ? '<small class="piensa">pensando…</small>' : ''}`;
   $('#abajo').innerHTML = (abajo === mio ? yo : el) + comidas(abajo, mat); $('#arriba').innerHTML = (abajo === mio ? el : yo) + comidas(otro(abajo), mat);
 }
 
 // ---------- Jugar ----------
-function preguntaNivel() {
+function preguntaNivel(luego = nueva) {
   let v = miElo ?? elige.elo;
-  P = null; pantalla('jugar', true); g = new Chess(); tab.pinta({ fen: g.fen(), vista: 'w' }); jugadores('w');
+  P = null; pantalla(luego === nueva ? 'jugar' : 'aprender', true); g = new Chess(); tab.pinta({ fen: g.fen(), vista: 'w' }); jugadores('w');
   panel.innerHTML = `${portada('¿Cuál es tu nivel?')}<p>Tu rival empezará en ese nivel. Si no lo sabes, elige a ojo: cuando lleves ${MINIMO} partidas lo calculará la app.</p>
     <div class="enlaces"><button id="yajugaba">Ya he jugado antes: recuperar copia</button></div>
     <div style="border-top:var(--raya)">${NIVELES.map((n, i) => `<button class="op" data-nivel="${n.tipico}"><b>${n.nombre}</b><span>${NIVELES[i + 1] ? `${n.desde} a ${NIVELES[i + 1].desde - 50}` : `${n.desde} o más`}</span></button>`).join('')}</div>
@@ -102,7 +105,7 @@ function preguntaNivel() {
   const pinta = () => elegido('nivel', String(nivelDe(v).tipico)), pon = usaNivel('mielo', x => { v = x; pinta(); });
   $('#yajugaba').onclick = recupera; pon(v); pinta();
   panel.querySelectorAll('[data-nivel]').forEach(b => b.onclick = () => { pon(v = +b.dataset.nivel); pinta(); });
-  $('#guardanivel').onclick = () => { miElo = v; bd.ajuste('miElo', v).catch(() => {}); nueva(); };
+  $('#guardanivel').onclick = () => { miElo = v; bd.ajuste('miElo', v).catch(() => {}); luego(); };
 }
 function elegido(que, v, donde = panel) { donde.querySelectorAll(`[data-${que}]`).forEach(b => { const si = b.dataset[que] === v; b.classList.toggle('si', si); b.setAttribute('aria-pressed', si); }); }
 const REYES = { w: ['w'], azar: ['w', 'b'], b: ['b'] };
@@ -129,7 +132,7 @@ async function nueva(ps) {
     for (const id of ['rival', 'yo']) if ($('#' + id)) $('#' + id).oninput = e => { elige[id] = e.target.value; };
     if (dos) return;
     const pinta = () => { const d = elige.elo - redondea(yo.elo); $('#nivel').textContent = d < -200 ? 'Más flojo que tú' : d <= 150 ? 'Más o menos tu nivel' : d <= 400 ? 'Un reto' : 'Muy por encima de ti'; };
-    if (!yo.calculado) $('#cambianivel').onclick = preguntaNivel;
+    if (!yo.calculado) $('#cambianivel').onclick = () => preguntaNivel();
     usaNivel('elo', x => { elige.elo = x; pinta(); jugadores('w'); })(elige.elo); pinta();
   };
   cambia(elige.modo ?? 'maia'); elegido('color', elige.color);
@@ -143,32 +146,34 @@ async function nueva(ps) {
   };
 }
 function sigue() { // abre P y continúa donde estaba
-  pantalla('jugar'); g = new Chess(); P.sans.forEach(s => g.move(s)); pintaJuego(); leToca(); if (lejos()) conecta();
+  pantalla('jugar'); dicho = null; g = new Chess(); P.sans.forEach(s => g.move(s)); pintaJuego(); leToca(); if (lejos()) conecta();
 }
 function pintaJuego(piensa = false) {
-  const fin = P.resultado !== '*', h = P.sans; pensando = piensa;
+  const fin = acabada(P), h = P.sans, ap = aprende(); pensando = piensa;
   if (mesa()) return mira(ojo ?? h.length - 1);
-  document.body.classList.toggle('jugando', !esperando());
-  panel.innerHTML = `${fin ? `<div class="acaba"><h1></h1><p class="suave">${esc(P.motivo)}</p></div>` : '<h1></h1>'}${lejos() ? bloqueLejos(fin) : ''}${esperando() ? '' : `<div class="jugadas">${filas(h)}</div>
-    <div class="base"><div class="pie">${PASOS}${fin ? '<button class="an" id="otra">Otra partida</button>' : (lejos() ? `<button class="an" data-l="tablas" ${P.sala.tablas ? 'disabled' : ''}>${P.sala.tablas === 'mia' ? 'Tablas ofrecidas' : 'Ofrecer tablas'}</button>` : '<button class="an" id="deshaz">Deshacer</button>') + '<button class="an" id="rinde">Rendirse</button>'}<button class="an" data-n="fin">${fin ? 'Volver al final' : 'Volver a la partida'}</button></div>${fin ? seguir('revisa', 'Revisar partida') : ''}</div>`}`;
+  document.body.classList.toggle('jugando', !esperando()); for (const c of ['aprende', 'justo']) document.body.classList.toggle(c, ap); const mal = ap && fin ? pendientes([P], 9) : [];
+  panel.innerHTML = `${fin ? `<div class="acaba"><h1></h1><p class="suave">${esc(P.motivo)}</p></div>` : ap ? '<div class="acaba"><h1></h1><button class="enlace" id="pista">¿Qué toca?</button></div>' : '<h1></h1>'}${ap ? '<div id="consejo" aria-live="polite"></div>' : ''}${lejos() ? bloqueLejos(fin) : ''}${esperando() ? '' : `<div class="jugadas">${filas(h)}</div>
+    <div class="base"><div class="pie">${PASOS}${fin ? `${mal.length ? '<button class="an" id="revisa">Revisar</button>' : ''}<button class="an" id="otra">Otra partida</button>` : (lejos() ? `<button class="an" data-l="tablas" ${P.sala.tablas ? 'disabled' : ''}>${P.sala.tablas === 'mia' ? 'Tablas ofrecidas' : 'Ofrecer tablas'}</button>` : '<button class="an" id="deshaz">Deshacer</button>') + `<button class="an" id="rinde">${ap ? 'Terminar' : 'Rendirse'}</button>`}<button class="an" data-n="fin">${fin ? 'Volver al final' : 'Volver a la partida'}</button></div>${fin ? mal.length ? seguir('repasa', mal.length === 1 ? 'Repetir esa posición' : 'Repetir esas posiciones') : seguir('revisa', 'Revisar partida') : ''}</div>`}`;
   panel.querySelectorAll('[data-n]').forEach(b => b.onclick = () => navega(b.dataset.n));
   panel.querySelectorAll('.jugadas button').forEach(b => b.onclick = () => mira(+b.dataset.i));
   mira(ojo ?? h.length - 1);
   panel.querySelectorAll('[data-l]').forEach(b => b.onclick = () => mandoLejos(b.dataset.l, b));
   if (esperando()) return;
-  if (fin) { $('#revisa').onclick = () => revisa(P); $('#otra').onclick = () => nueva(); if (!h.length) $('#revisa').disabled = true; return; }
-  if ($('#deshaz')) $('#deshaz').onclick = () => { turno++; if (g.turn() === P.color) g.undo(); g.undo(); P.sans = g.history(); P.deshechas = P.sans.length ? (P.deshechas ?? 0) + 1 : 0; if (P.sans.length) guarda(); else bd.borra(P.id); pintaJuego(); leToca(); };
-  $('#rinde').onclick = e => { if (e.target.dataset.seguro) return lejos() ? mandoLejos('rinde', e.target) : acaba(otro(P.color), 'Te has rendido'); e.target.dataset.seguro = 1; e.target.textContent = '¿Seguro?'; setTimeout(() => { if (e.target.isConnected) { delete e.target.dataset.seguro; e.target.textContent = 'Rendirse'; } }, 3000); };
+  if (fin) { if (mal.length) $('#repasa').onclick = () => repasa(mal); $('#revisa').onclick = () => revisa(P); $('#otra').onclick = () => ap ? entrena(P.juego) : nueva(); if (!h.length) $('#revisa').disabled = true; return; }
+  if ($('#deshaz')) $('#deshaz').onclick = () => { turno++; if (g.turn() === P.color) g.undo(); g.undo(); P.sans = g.history(); P.deshechas = P.sans.length ? (P.deshechas ?? 0) + 1 : 0; dicho = null; if (P.sans.length) guarda(); else bd.borra(P.id); pintaJuego(); leToca(); };
+  $('#rinde').onclick = e => { if (e.target.dataset.seguro) return ap ? deja() : lejos() ? mandoLejos('rinde', e.target) : acaba(otro(P.color), 'Te has rendido'); e.target.dataset.seguro = 1; e.target.textContent = '¿Seguro?'; setTimeout(() => { if (e.target.isConnected) { delete e.target.dataset.seguro; e.target.textContent = ap ? 'Terminar' : 'Rendirse'; } }, 3000); };
+  if (ap) $('#pista').onclick = pidePista;
 }
 function mira(i) { // enseña la posición tras la jugada i sin tocar la partida; en la última se vuelve a jugar
-  const ms = g.history({ verbose: true }), n = ms.length, fin = P.resultado !== '*'; i = Math.max(-1, Math.min(n - 1, i)); ojo = i === n - 1 ? null : i;
+  const ms = g.history({ verbose: true }), n = ms.length, fin = acabada(P); i = Math.max(-1, Math.min(n - 1, i)); ojo = i === n - 1 ? null : i;
   const vivo = ojo === null, m = ms[i], fen = vivo ? g.fen() : m?.after ?? ms[0].before;
-  tab.pinta({ fen, vista: P.color, ultima: m, jaque: rey(new Chess(fen)), activo: vivo && !fin && !esperando() && (mesa() || g.turn() === P.color), cara: mesa() });
+  tab.pinta({ fen, vista: P.color, ultima: m, jaque: rey(new Chess(fen)), activo: vivo && !fin && !esperando() && (mesa() || g.turn() === P.color), cara: mesa(), flechas: vivo && !fin && dicho?.flecha && n <= dicho.hasta ? [dicho.flecha] : [] });
   tab.el.classList.toggle('pasado', !vivo);
   if (mesa()) return pintaMesa(ms.slice(0, i + 1), vivo, fin);
   jugadores(P.color, pensando, ms.slice(0, i + 1));
-  const H = panel.querySelector('h1'); H.classList.toggle('menor', !vivo); H.textContent = !vivo ? (i < 0 ? 'Repasando: posición inicial' : `Repasando: ${numero(i, m.san)}`) : fin ? titulo(P) : esperando() ? 'Esperando a tu rival' : g.turn() === P.color ? 'Te toca' : `Juega ${nombreRival()}`;
+  const H = panel.querySelector('h1'); H.classList.toggle('menor', !vivo); H.textContent = !vivo ? (i < 0 ? 'Repasando: posición inicial' : `Repasando: ${numero(i, m.san)}`) : fin ? P.dejada ? 'Hasta aquí' : titulo(P) : esperando() ? 'Esperando a tu rival' : g.turn() === P.color ? 'Te toca' : `Juega ${nombreRival()}`;
   if (esperando()) return;
+  if (aprende()) pintaConsejo(ms.slice(0, i + 1), vivo, fin);
   const pon = (k, x) => panel.querySelector(`[data-n="${k}"]`).disabled = x; pon('ini', i < 0); pon('-1', i < 0); pon('1', vivo);
   panel.querySelectorAll('.pie .an').forEach(b => b.hidden = vivo === (b.dataset.n === 'fin')); // repasando, los botones de jugar dejan sitio al de volver
   if ($('#deshaz')) $('#deshaz').disabled = !vivo || n < (P.color === 'w' ? 1 : 2);
@@ -209,10 +214,11 @@ function marca(i) {
 }
 const filas = (sans, cl) => '<b></b><b>Blancas</b><b>Negras</b>' + sans.reduce((s, x, i) => s + (i % 2 ? '' : `<span>${i / 2 + 1}</span>`) + `<button data-i="${i}" ${cl && MALAS.has(cl[i].clase) ? 'class="rodea"' : ''}><span>${sanEs(x)}</span>${cl && LLAMA.has(cl[i].clase) ? signo(cl[i].clase) : ''}</button>`, '') + (sans.length % 2 ? '<i></i>' : '');
 const guarda = () => bd.guarda(structuredClone(P)).catch(e => avisa('No se ha podido guardar: ' + e.message));
-const viva = p => p.resultado === '*' && p.tipo !== 'pgn'; // a medias aquí; una importada sin resultado no se puede seguir jugando
+const acabada = p => p.resultado !== '*' || !!p.dejada; // dejada: la de entrenar una apertura, si se para a medias
+const viva = p => !acabada(p) && p.tipo !== 'pgn'; // a medias aquí; una importada sin resultado no se puede seguir jugando
 const titulo = p => p.resultado === '*' ? 'Sin terminar' : p.resultado === '1/2-1/2' ? 'Tablas' : (p.resultado === '1-0') === (p.color === 'w') ? 'Has ganado' : 'Has perdido';
 
-function mueveHumano(m) { if (P?.resultado !== '*' || (!mesa() && g.turn() !== P.color)) return; aplica(m); }
+function mueveHumano(m) { if (vista === 'aprender') return ejercicio && prueba(m); if (P?.resultado !== '*' || P.dejada || (!mesa() && g.turn() !== P.color)) return; aprende() ? corrige(m) : aplica(m); }
 function aplica(m) {
   g.move(m); P.sans = g.history(); acabando = tablas = null; if (ojo !== null) avisa(`${nombreRival()} ya ha jugado`);
   const f = finDe(g); if (f) return acaba(f.gana, f.motivo);
@@ -221,11 +227,12 @@ function aplica(m) {
 function acaba(gana, motivo) { turno++; ojo = null; P.resultado = gana ? (gana === 'w' ? '1-0' : '0-1') : '1/2-1/2'; P.motivo = motivo; guarda(); pintaJuego(); toque(); }
 async function leToca() {
   if (lejos()) return toque(); // hay algo que contar al servicio
-  if (!P || mesa() || P.resultado !== '*' || g.turn() === P.color) return;
+  if (!P || mesa() || acabada(P)) return;
+  if (g.turn() === P.color) return aprende() ? preparaCorreccion() : undefined;
   const t = ++turno; pintaJuego(true);
-  const hist = g.history({ verbose: true }), fens = [...hist.map(m => m.before), g.fen()], legales = g.moves({ verbose: true });
+  const hist = g.history({ verbose: true }), fens = [...hist.map(m => m.before), g.fen()], todas = g.moves({ verbose: true }), legales = aprende() ? dirige(P.apertura, P.sans, todas) : todas;
   try {
-    const [uci] = await Promise.all([rival.piensa(fens, legales.map(m => m.lan), P.elo), pausa(700)]);
+    const [uci] = await Promise.all([legales.length === 1 ? legales[0].lan : rival.piensa(fens, legales.map(m => m.lan), P.elo), pausa(700)]);
     if (t === turno) { const m = legales.find(x => x.lan === uci); aplica({ from: m.from, to: m.to, promotion: m.promotion }); }
   } catch (e) {
     if (t !== turno) return;
@@ -234,12 +241,138 @@ async function leToca() {
   }
 }
 
+// ---------- Aprender: partidas para entrenar aperturas ----------
+let dicho = null;          // lo último que se ha dicho en la partida: { hasta, titulo, texto, flecha }; hasta: con cuántas jugadas deja de verse
+let corrigiendo = false;   // hay una corrección abierta y la partida espera
+let maestro = null;        // Stockfish mientras dura la apertura: { equipo, cola, sabe }
+let estudio = null;        // línea que se está mirando: { id, ms, i }
+let ejercicio = null;      // repaso de fallos: { lista, k }
+const flecha = (fen, san) => { try { const { from, to } = new Chess(fen).move(san); return { from, to, color: '#23694b' }; } catch { return null; } };
+function cierraMaestro() { maestro?.equipo.cierra(); maestro = null; corrigiendo = false; }
+function mide(fen) { // de una en una y sin repetir: cada posición se analiza mientras se piensa la jugada
+  const M = maestro ??= { equipo: new Equipo(1), cola: Promise.resolve(), sabe: new Map() }, j = new Chess(fen); if (M.sabe.has(fen)) return M.sabe.get(fen);
+  const e = j.isCheckmate() ? Promise.resolve({ fin: 'mate', pv: [] }) : j.isDraw() ? Promise.resolve({ fin: 'tablas', pv: [] }) : M.cola = M.cola.catch(() => {}).then(() => new Promise((si, no) => M.equipo.reparte([{ i: 0, fen }], 250000, (_, x) => si(x)).catch(no)));
+  M.sabe.set(fen, e); e.catch(() => M.sabe.delete(fen)); return e;
+}
+const veredicto = async (id, ms, m) => juzga(id, ms, m) ?? juzgaCon(id, ms, m, ...await Promise.all([mide(m.before), mide(m.after)]), libro);
+function preparaCorreccion() { if (situacion(P.apertura, g.history({ verbose: true })).vigila) mide(g.fen()).catch(() => {}); else cierraMaestro(); }
+
+async function aprender() {
+  if (miElo === null) return preguntaNivel(aprender);
+  const ps = await trae().catch(() => []); if (!ps) return;
+  const yo = estima(ps, miElo), mias = ps.filter(deApertura), medias = mias.find(viva), mal = pendientes(mias); elige.elo = redondea(yo.elo);
+  let ids = (elige.aperturas ?? []).filter(apertura); if (!ids.length) ids = APERTURAS.map(a => a.id);
+  P = null; pantalla('aprender', true); g = new Chess(); rival.arranca(); tab.pinta({ fen: g.fen(), vista: 'w' }); jugadores('w');
+  panel.innerHTML = `${portada('Aprender')}<p>Partidas contra Maia que empiezan por tus aperturas. Si te equivocas, te corrijo en el momento.</p>
+    <div class="aperturas">${medias ? `<button class="op" id="sigueala"><b class="marcado">Seguir la partida a medias</b><span>${esc(apertura(medias.apertura)?.nombre)}</span></button>` : ''}${APERTURAS.map(a => `<div><button class="op" data-apertura="${a.id}"><b>${a.nombre}</b><span>${a.contra}</span></button><button class="ver" data-ver="${a.id}" aria-label="Ver ${a.nombre}">Ver</button></div>`).join('')}${mal.length ? `<button class="op" id="repasa"><b>Repasar tus fallos</b><span>${mal.length === 1 ? '1 posición' : `${mal.length} posiciones`}</span></button>` : ''}</div>
+    <p class="suave" id="explica"></p>
+    <div class="nivel"><div class="elo"><label for="elo">Nivel del rival</label><output></output></div>${barraNivel('elo')}</div>
+    <div class="base">${seguir('empieza', 'Empezar partida')}</div>`;
+  const pinta = () => {
+    panel.querySelectorAll('[data-apertura]').forEach(b => { const si = ids.includes(b.dataset.apertura); b.classList.toggle('si', si); b.setAttribute('aria-pressed', si); });
+    $('#explica').textContent = `${ids.length > 1 ? 'Elige una o varias. Con varias, en cada partida toca una y no te digo cuál: reconócela tú.' : 'Elige una o varias.'} No cuentan para tu nivel.`;
+  };
+  panel.querySelectorAll('[data-apertura]').forEach(b => b.onclick = () => {
+    const x = b.dataset.apertura, sin = ids.filter(i => i !== x); if (!sin.length) return avisa('Elige al menos una');
+    ids = sin.length < ids.length ? sin : APERTURAS.map(a => a.id).filter(i => i === x || ids.includes(i)); elige.aperturas = ids; bd.ajuste('elige', { ...elige }).catch(() => {}); pinta();
+  });
+  panel.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => verApertura(b.dataset.ver));
+  if (medias) $('#sigueala').onclick = () => { P = medias; sigue(); };
+  if (mal.length) $('#repasa').onclick = () => repasa(mal);
+  usaNivel('elo', x => { elige.elo = x; jugadores('w'); })(elige.elo); pinta();
+  $('#empieza').onclick = () => entrena(ids);
+}
+async function entrena(ids) { // empieza una partida con una de esas aperturas
+  const t = turno; for (const p of await bd.todas().catch(() => [])) if (p.tipo === 'aprende' && viva(p)) await bd.guarda({ ...p, dejada: true }).catch(() => {}); if (t !== turno) return; // la que estuviera a medias se da por dejada
+  const id = sorteaApertura(ids, elige.ultima); elige.ultima = id; bd.ajuste('elige', { ...elige }).catch(() => {});
+  P = { id: Date.now(), v: 1, tipo: 'aprende', apertura: id, juego: [...ids], elo: elige.elo, color: apertura(id).color, sans: [], resultado: '*', motivo: '' }; sigue();
+}
+function deja() { if (!P.sans.length) return aprender(); turno++; ojo = null; P.dejada = true; guarda(); pintaJuego(); }
+function pintaConsejo(ms, vivo, fin) {
+  const C = $('#consejo'), n = ms.length, mio = g.turn() === P.color, s = situacion(P.apertura, ms), varias = P.juego?.length > 1; if ($('#pista')) $('#pista').hidden = !vivo || !mio || !s.vigila;
+  if (fin && vivo) {
+    const r = resumen(P.apertura, ms), son = P.fallos?.length ?? 0;
+    C.innerHTML = `<small>${esc(r.nombre)}</small><p><b>${esc(r.grupo)}.</b> ${r.mias ? `Seguiste tus líneas ${r.mias === 1 ? '1 jugada' : `${r.mias} jugadas`}.` : ''} ${son ? `${son === 1 ? 'Has necesitado ayuda en 1 posición' : `Has necesitado ayuda en ${son} posiciones`}.` : 'Sin ninguna corrección.'}</p>`; return;
+  }
+  const c = vivo && dicho && n <= dicho.hasta ? dicho : varias && n < 2 && !ms.some(m => m.color === P.color) ? { titulo: P.color === 'w' ? 'Llevas blancas' : 'Llevas negras', texto: P.color === 'w' ? 'Sal con tu apertura.' : 'Fíjate en cómo abre y contesta con lo tuyo.' } : consejo(P.apertura, ms);
+  C.innerHTML = c ? `${s.vigila && n > 1 ? `<small>${esc(s.grupo.nombre)}</small>` : ''}<p><b class="${c.bien ? 'bien' : ''}">${esc(c.titulo)}${/[.…?]$/.test(c.titulo) ? '' : '.'}</b> ${esc(c.texto)}</p>` : '';
+}
+async function corrige(m) { // cada jugada propia, antes de darla por buena
+  const ms = g.history({ verbose: true }), n = ms.length, v = new Chess(g.fen()).move(m), t = ++turno; let x = juzga(P.apertura, ms, v);
+  if (!x) {
+    tab.pinta({ fen: v.after, vista: P.color, ultima: v }); panel.querySelector('h1').textContent = 'Mirando tu jugada…'; if ($('#pista')) $('#pista').hidden = true;
+    try { x = await veredicto(P.apertura, ms, v); } catch (e) { console.error(e); x = { vale: true, ciega: true }; }
+    if (t !== turno) return;
+  }
+  dicho = !x.vale ? null : x.ciega ? { hasta: n + 2, titulo: 'Sin corrección', texto: 'No he podido comprobar esta jugada.' } : x.otra ? { hasta: n + 2, titulo: `${x.jugada} también vale`, texto: `En tus líneas: ${x.otra}. Si quieres probarla, deshaz.` } : x.jugada ? { hasta: n + 1, titulo: `${x.jugada}, bien`, texto: situacion(P.apertura, ms).grupo.plan, bien: true } : null;
+  if (x.vale) return aplica(m);
+  apunta(v.san, x.buena); corrigiendo = true;
+  const C = CLASES[x.clase]; tab.pinta({ fen: v.after, vista: P.color, ultima: v, insignia: C && { sq: v.to, signo: C.signo, color: C.color }, flechas: [flecha(v.before, x.buena)].filter(Boolean) }); jugadores(P.color, false, [...ms, v]);
+  panel.innerHTML = `${notaFallo(x)}<div class="base junta"><div class="pie"><button class="an" id="sigueasi">Seguir así</button></div>${seguir('repite', 'Repetir la jugada')}</div>`;
+  $('#sigueasi').onclick = () => { corrigiendo = false; aplica(m); };
+  $('#repite').onclick = () => { corrigiendo = false; dicho = { hasta: n, titulo: 'Repite la jugada', texto: '' }; pintaJuego(); };
+}
+function apunta(jugada, buena) { const tras = P.sans.join(' '); if (!P.fallos?.some(f => f.tras === tras)) (P.fallos ??= []).push({ tras, jugada, buena }); if (P.sans.length) guarda(); } // una posición, un fallo, aunque se repita
+const notaFallo = (x, dila = true) => { const C = CLASES[x.clase]; return nota(C?.suelto ?? CLASES.teoria.suelto, C?.color ?? 'var(--suave)', `<h2>${x.jugada}${C ? ` <span style="color:${C.color}">${C.nombre}</span>` : ''}</h2>${x.frases.map(f => `<p>${esc(f)}</p>`).join('') || `<p>Se sale de la apertura que entrenas.</p>`}${dila && x.enLineas ? `<p>Toca <b class="bien">${x.esBuena}</b>. ${esc(x.porque)}</p>` : ''}`); };
+async function pidePista() {
+  const ms = g.history({ verbose: true }), fen = g.fen(), t = turno, s = situacion(P.apertura, ms); let mejor;
+  if (!s.toca) { $('#pista').disabled = true; try { mejor = jugar(new Chess(fen), (await mide(fen)).pv[0])?.san; } catch (e) { console.error(e); } if (t !== turno || g.fen() !== fen) return; $('#pista').disabled = false; }
+  const x = pista(P.apertura, ms, mejor); if (!x) return avisa('Ahora mismo no te lo puedo decir');
+  apunta(null, x.buena); dicho = { hasta: ms.length, titulo: x.titulo, texto: x.texto, flecha: flecha(fen, x.buena) }; mira(Infinity);
+}
+
+// La apertura explicada: idea, planes y cada variante, que se puede recorrer en el tablero.
+function verApertura(id) {
+  const a = prepara(apertura(id)), ini = new Chess(); a.grupos[0].lineas[0].forEach(x => ini.move(x.san));
+  P = null; pantalla('aprender', true); tab.pinta({ fen: ini.fen(), vista: a.color }); $('#arriba').innerHTML = ''; $('#abajo').innerHTML = `<b>${a.nombre}</b>`;
+  panel.innerHTML = `${portada(a.nombre)}<p>${esc(a.idea)}</p><div class="planes">${a.planes.map(([c, t]) => `<p><b>${esc(c)}.</b> ${esc(t)}</p>`).join('')}</div><h2>Tus líneas</h2><div class="aperturas">${a.grupos.slice(1).map((x, k) => `<button class="op" data-linea="${k + 1}"><b>${esc(x.nombre)}</b></button>`).join('')}</div>
+    <div class="base"><div class="pie"><button class="an" id="vuelve">Volver</button></div>${seguir('entrena', `Jugar esta apertura`)}</div>`;
+  $('#vuelve').onclick = aprender; $('#entrena').onclick = () => entrena([id]); panel.querySelectorAll('[data-linea]').forEach(b => b.onclick = () => verLinea(id, +b.dataset.linea));
+}
+function verLinea(id, k) {
+  const a = prepara(apertura(id)), j = new Chess(), x = a.grupos[k]; x.lineas[0].forEach(y => j.move(y.san)); const ms = j.history({ verbose: true });
+  P = null; pantalla('aprender'); document.body.classList.add('revisa', 'justo'); estudio = { id, a, x, ms, i: -1 }; $('#arriba').innerHTML = ''; $('#abajo').innerHTML = `<b>${a.nombre}</b>`;
+  panel.innerHTML = `<div class="tira">${PASOS}<button class="an" id="vuelve">Volver</button></div><div id="ficha" aria-live="polite"></div><div class="jugadas">${filas(ms.map(m => m.san))}</div>`;
+  panel.querySelectorAll('[data-n]').forEach(b => b.onclick = () => navega(b.dataset.n)); panel.querySelectorAll('.jugadas button').forEach(b => b.onclick = () => vaEstudio(+b.dataset.i)); $('#vuelve').onclick = () => verApertura(id); vaEstudio(-1);
+}
+function vaEstudio(i) {
+  const { id, a, x, ms } = estudio; i = estudio.i = Math.max(-1, Math.min(ms.length - 1, i)); const m = ms[i], mia = m?.color === a.color, fin = i === ms.length - 1;
+  tab.pinta({ fen: m?.after ?? ms[0].before, vista: a.color, ultima: m, jaque: m && rey(new Chess(m.after)) }); marca(i); panel.querySelector('[data-n="1"]').disabled = fin; for (const k of ['ini', '-1']) panel.querySelector(`[data-n="${k}"]`).disabled = i < 0;
+  $('#ficha').innerHTML = `<div class="nota"><div><h2>${m ? numero(i, m.san) : esc(x.nombre)}</h2><p>${esc(!m ? x.plan : mia ? razon(id, m) : 'Contesta tu rival.')}</p>${fin ? `<p><b>Y ahora:</b> ${esc(x.plan)}</p>` : !m ? '<p class="suave">Recórrela con las flechas.</p>' : ''}</div></div>`; reserva();
+}
+
+// Repetir las posiciones falladas, sin decir la jugada hasta que se acierta o se pide.
+function repasa(lista) {
+  P = null; pantalla('aprender'); document.body.classList.add('justo'); ejercicio = { lista, k: 0 }; ponEjercicio();
+}
+function ponEjercicio() {
+  const x = ejercicio.lista[ejercicio.k], a = apertura(x.p.apertura);
+  g = new Chess(); x.tras.split(' ').filter(Boolean).forEach(s => g.move(s)); $('#arriba').innerHTML = `<b>${a.nombre}</b>`; $('#abajo').innerHTML = `<i>${a.color === 'w' ? 'Blancas' : 'Negras'}</i><b>Tú</b>`;
+  const ultima = g.history({ verbose: true }).at(-1); tab.pinta({ fen: g.fen(), vista: a.color, ultima, jaque: rey(g), activo: true }); mide(g.fen()).catch(() => {});
+  pideEjercicio(nota('?', 'var(--tinta)', `<h2>¿Qué toca aquí?</h2><p>${ultima ? `Tu rival acaba de jugar ${numero(ultima && g.history().length - 1, ultima.san)}.` : 'Empiezas tú.'}</p>${x.jugada ? `<p class="suave">La otra vez jugaste ${numero(g.history().length, x.jugada)}.</p>` : ''}`));
+}
+function pideEjercicio(html) {
+  const { lista, k } = ejercicio; panel.innerHTML = `<h1 class="menor">Posición ${k + 1} de ${lista.length}</h1>${html}<div class="base"><div class="pie"><button class="an" id="dimela">Ver la jugada</button><button class="an" id="salta">${k + 1 < lista.length ? 'Saltar' : 'Dejarlo'}</button></div></div>`;
+  $('#salta').onclick = () => { ejercicio.k++; siguienteEjercicio(); }; $('#dimela').onclick = () => { const x = lista[k], ms = g.history({ verbose: true }), y = pista(x.p.apertura, ms, x.buena); tab.pinta({ fen: g.fen(), vista: apertura(x.p.apertura).color, ultima: ms.at(-1), activo: true, flechas: [flecha(g.fen(), y.buena)].filter(Boolean) }); pideEjercicio(nota('?', 'var(--tinta)', `<h2>${y.titulo}</h2><p>${esc(y.texto)}</p><p class="suave">Hazla en el tablero.</p>`)); x.vista = true; };
+}
+const siguienteEjercicio = () => ejercicio.k < ejercicio.lista.length ? ponEjercicio() : aprender();
+async function prueba(m) {
+  const E = ejercicio, x = E.lista[E.k], id = x.p.apertura, ms = g.history({ verbose: true }), v = new Chess(g.fen()).move(m), t = ++turno; tab.pinta({ fen: v.after, vista: apertura(id).color, ultima: v });
+  let y; try { y = v.san === x.buena ? { vale: true, plan: true } : await veredicto(id, ms, v); } catch (e) { console.error(e); y = { vale: false, clase: null, jugada: numero(ms.length, v.san), frases: ['Buscaba otra jugada.'] }; }
+  if (t !== turno) return;
+  if (!y.vale) { tab.pinta({ fen: g.fen(), vista: apertura(id).color, ultima: ms.at(-1), activo: true }); return pideEjercicio(notaFallo(y, false).replace('</div></div>', '<p><b>Inténtalo otra vez.</b></p></div></div>')); }
+  if (!x.vista) { x.f.ok = Date.now(); bd.lee(x.p.id).then(p => p && bd.guarda({ ...p, fallos: x.p.fallos })).catch(() => {}); } // si ha hecho falta enseñársela, volverá a salir
+  const C = CLASES.excelente, ult = E.k + 1 === E.lista.length; tab.pinta({ fen: v.after, vista: apertura(id).color, ultima: v, insignia: { sq: v.to, signo: C.signo, color: C.color } });
+  panel.innerHTML = `<h1 class="menor">Posición ${E.k + 1} de ${E.lista.length}</h1>${nota(C.suelto, C.color, `<h2>${numero(ms.length, v.san)} <span class="bien">${y.otra ? 'También vale' : 'Eso es'}</span></h2><p>${esc(y.otra ? `En tus líneas: ${y.otra}.` : razon(id, v))}</p>`)}<div class="base">${seguir('sigue', ult ? 'Terminar' : 'Siguiente')}</div>`;
+  $('#sigue').onclick = () => { E.k++; siguienteEjercicio(); };
+}
+
 // ---------- Partidas ----------
 const EQUIS = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3L13 13M13 3L3 13"/></svg>';
 const [DIA, DIA_ANO] = [{}, { year: '2-digit' }].map(x => new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', ...x })), fecha = ms => (new Date(ms).getFullYear() === new Date().getFullYear() ? DIA : DIA_ANO).format(ms);
 const jugadas = n => (n = Math.ceil(n / 2), `${n} ${n === 1 ? 'jugada' : 'jugadas'}`), puntos = p => p.resultado === '1/2-1/2' ? .5 : +(titulo(p) === 'Has ganado'), glifo = p => p.resultado === '*' ? '–' : { 1: '1', 0.5: '½', 0: '0' }[puntos(p)];
 // Qué partidas se ven: todas ('') o solo las de un grupo. Se mantiene mientras la app está abierta.
-const GRUPOS = [['maia', 'Maia'], ['gente', 'Personas'], ['fuera', 'Importadas']], grupo = p => !p.tipo ? 'maia' : p.tipo === 'pgn' ? 'fuera' : 'gente'; let filtro = '';
+const GRUPOS = [['maia', 'Maia'], ['gente', 'Personas'], ['fuera', 'Importadas']], grupo = p => !persona(p) ? 'maia' : p.tipo === 'pgn' ? 'fuera' : 'gente'; let filtro = '';
 async function partidas() {
   const L = $('#lista'), ps = await trae(); if (!ps) return; const hay = GRUPOS.filter(([c]) => ps.some(p => grupo(p) === c));
   if (hay.length < 2 || !hay.some(([c]) => c === filtro) || (P && grupo(P) !== filtro && /jugar|revision/.test(vista))) filtro = ''; // la partida de la que se viene siempre está en la lista
@@ -252,7 +385,7 @@ async function partidas() {
   const lista = []; for (const p of ps) {
     const amedias = viva(p), t = amedias ? 'A medias' : titulo(p), k = glifo(p), d = document.createElement('div'); d.className = 'partida'; lista.push([p, d]);
     const prec = p.analisis?.precision?.[p.color];
-    d.innerHTML = `<button class="abre"><span class="pun ${k === '–' || k === '0' ? 'p' : ''}" role="img" aria-label="${t}">${k}</span><span><b>${p.tipo ? esc(p.rival || 'Tu rival') : `Maia ${p.elo}`}</b><span class="suave">${[p.origen, fecha(p.id), p.color === 'w' ? 'blancas' : 'negras', !p.origen && jugadas(p.sans.length)].filter(Boolean).join(', ')}</span></span><span class="prec ${amedias ? 'marcado' : ''}">${amedias ? 'Seguir' : prec != null ? `${prec.toFixed(0)}\xa0%` : 'Revisar'}</span></button><button class="borra" aria-label="Borrar partida" title="Borrar">${EQUIS}</button>`;
+    d.innerHTML = `<button class="abre"><span class="pun ${k === '–' || k === '0' ? 'p' : ''}" role="img" aria-label="${t}">${k}</span><span><b>${persona(p) ? esc(p.rival || 'Tu rival') : `Maia ${p.elo}`}</b><span class="suave">${[p.origen || (p.apertura && apertura(p.apertura)?.nombre), fecha(p.id), p.color === 'w' ? 'blancas' : 'negras', !p.origen && jugadas(p.sans.length)].filter(Boolean).join(', ')}</span></span><span class="prec ${amedias ? 'marcado' : ''}">${amedias ? 'Seguir' : prec != null ? `${prec.toFixed(0)}\xa0%` : 'Revisar'}</span></button><button class="borra" aria-label="Borrar partida" title="Borrar">${EQUIS}</button>`;
     const [abre, borra] = d.children;
     abre.onclick = () => { P = p; amedias ? sigue() : revisa(p); };
     borra.onclick = async () => { if (!borra.dataset.s) { borra.dataset.s = 1; borra.textContent = '¿Borrar?'; setTimeout(() => { delete borra.dataset.s; borra.innerHTML = EQUIS; }, 3000); return; } await bd.borra(p.id); partidas(); };
@@ -546,10 +679,11 @@ function montaRevision() {
   panel.querySelector('.grafica').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); va(Math.round((e.clientX - r.left) / r.width * n) - 1); };
   panel.querySelectorAll('[data-n]').forEach(b => b.onclick = () => navega(b.dataset.n));
   if (mesa()) $('#envia').onclick = envia;
-  $('#pgn').onclick = async () => { const j = new Chess(), el = P.tipo ? nombreRival() : `Maia ${P.elo}`, yo = P.tipo === 'pgn' && P.yo || 'Yo'; j.setHeader('White', mio === 'w' ? yo : el); j.setHeader('Black', mio === 'b' ? yo : el); j.setHeader('Result', P.resultado); P.sans.forEach(s => j.move(s)); try { await navigator.clipboard.writeText(j.pgn()); avisa('Partida copiada'); } catch { avisa('El navegador no deja copiar aquí'); } };
+  $('#pgn').onclick = async () => { const j = new Chess(), el = persona(P) ? nombreRival() : `Maia ${P.elo}`, yo = P.tipo === 'pgn' && P.yo || 'Yo'; j.setHeader('White', mio === 'w' ? yo : el); j.setHeader('Black', mio === 'b' ? yo : el); j.setHeader('Result', P.resultado); P.sans.forEach(s => j.move(s)); try { await navigator.clipboard.writeText(j.pgn()); avisa('Partida copiada'); } catch { avisa('El navegador no deja copiar aquí'); } };
 }
 function navega(n) {
-  if (vista === 'jugar') { if (P?.sans.length) mira(n === 'ini' ? -1 : n === 'fin' ? Infinity : (ojo ?? P.sans.length - 1) + +n); return; }
+  if (vista === 'aprender') return estudio && vaEstudio(n === 'ini' ? -1 : n === 'fin' ? Infinity : estudio.i + +n);
+  if (vista === 'jugar') { if (P?.sans.length && !corrigiendo) mira(n === 'ini' ? -1 : n === 'fin' ? Infinity : (ojo ?? P.sans.length - 1) + +n); return; }
   if (!rev?.ms) return;
   if (n === 'ini') return va(-1);
   if (n === 'fallo') {
@@ -590,8 +724,8 @@ function pintaLinea(k) {
   $('#vuelve').onclick = () => va(rev.i); reserva();
 }
 
-document.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => b.dataset.ir === 'acerca' ? pantalla('acerca') : b.dataset.ir === 'partidas' ? partidas() : vista === 'jugar' && P?.resultado === '*' ? null : retoma());
-async function retoma() { const ps = await trae(); if (!ps) return; const v = ps.find(viva); if (v) { P = v; sigue(); } else nueva(ps); }
+document.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => b.dataset.ir === 'acerca' ? pantalla('acerca') : b.dataset.ir === 'partidas' ? partidas() : b.dataset.ir === 'aprender' ? aprender() : vista === 'jugar' && P && !acabada(P) && !aprende() ? null : retoma(p => p.tipo !== 'aprende'));
+async function retoma(vale = () => true) { const ps = await trae(); if (!ps) return; const v = ps.find(p => viva(p) && vale(p)); if (v) { P = v; sigue(); } else nueva(ps); }
 tab.el.addEventListener('click', () => { if (vista === 'jugar' && ojo !== null) mira(Infinity); }); // tocar el tablero mientras repasas te devuelve a la partida
 addEventListener('keydown', e => { if (e.target.matches('input, textarea')) return; const n = { ArrowLeft: '-1', ArrowRight: '1', Home: 'ini', End: 'fin' }[e.key]; if (n && !(vista === 'revision' && n === 'fin')) { e.preventDefault(); navega(n); } });
 

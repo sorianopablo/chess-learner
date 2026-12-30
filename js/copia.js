@@ -3,6 +3,7 @@ import { Chess } from '../vendor/chess.js';
 import { limita, redondea } from './nivel.js';
 import { LARGO, misma } from './pgn.js';
 const FORMATO = 1, ID = /^[\w-]{22}$/, UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
+const APERTURA = /^[a-z][a-z0-9-]{0,29}$/, SAN = /^[KQRBNa-hO][\w=+#-]{1,7}$/, ids = l => (Array.isArray(l) ? l.filter(x => APERTURA.test(x)).slice(0, 50) : []);
 const corto = (x, n) => (typeof x === 'string' ? x.slice(0, n) : ''), entero = x => Number.isSafeInteger(x) && x >= 0;
 
 export const empaqueta = (partidas, ajustes, fecha = new Date()) => JSON.stringify({ app: 'chess-learner', formato: FORMATO, fecha: fecha.toISOString(), ajustes, partidas });
@@ -16,6 +17,11 @@ function analisis(a, n) {
 }
 const sala = s => s && ID.test(s.id) && ID.test(s.clave) && entero(s.v) && entero(s.n) ? { id: s.id, clave: s.clave, v: s.v, n: s.n, lista: !!s.lista, tablas: ['mia', 'suya'].includes(s.tablas) ? s.tablas : null, siguiente: ID.test(s.siguiente) ? s.siguiente : null, ...(s.perdida && { perdida: true }) } : null;
 
+// Un fallo de apertura: la posición, lo que se jugó (null si se pidió ayuda) y lo que tocaba. Las dos tienen que ser legales ahí.
+function fallo(f) {
+  if (typeof f?.tras !== 'string' || f.tras.length > 2000 || !(f.jugada === null || SAN.test(f.jugada)) || !SAN.test(f.buena)) return false;
+  try { const g = new Chess(); f.tras.split(' ').filter(Boolean).forEach(s => g.move(s)); for (const s of [f.jugada, f.buena]) if (s) { g.move(s); g.undo(); } return true; } catch { return false; }
+}
 // El archivo viene de fuera: solo pasan los campos conocidos, y las jugadas se rehacen una a una. Devuelve null si la partida no vale.
 function partida(p) {
   try {
@@ -24,6 +30,11 @@ function partida(p) {
     if (p.tipo === undefined) { if (!Number.isInteger(p.elo)) return null; r.elo = limita(p.elo); }
     else if (p.tipo === 'mesa' || p.tipo === 'lejos') Object.assign(r, { tipo: p.tipo, rival: corto(p.rival, 20), yo: corto(p.yo, 20) });
     else if (p.tipo === 'pgn') { Object.assign(r, { tipo: 'pgn', rival: corto(p.rival, LARGO), yo: corto(p.yo, LARGO), origen: ['Chess.com', 'Lichess'].includes(p.origen) ? p.origen : '' }); for (const k of ['eloRival', 'eloYo']) if (entero(p[k]) && p[k] <= 4000) r[k] = p[k]; }
+    else if (p.tipo === 'aprende') {
+      if (!Number.isInteger(p.elo) || !APERTURA.test(p.apertura)) return null;
+      Object.assign(r, { tipo: 'aprende', elo: limita(p.elo), apertura: p.apertura, juego: ids(p.juego), ...(p.dejada && { dejada: true }) });
+      const fallos = (Array.isArray(p.fallos) ? p.fallos : []).slice(0, 200).filter(fallo).map(f => ({ tras: f.tras, jugada: f.jugada, buena: f.buena, ...(entero(f.ok) && { ok: f.ok }) })); if (fallos.length) r.fallos = fallos;
+    }
     else return null;
     if (p.tipo === 'lejos' && !(r.sala = sala(p.sala))) return null;
     p.sans.forEach(s => g.move(s));
@@ -36,7 +47,7 @@ function partida(p) {
 function ajustes(a) {
   const e = a?.elige, r = {};
   if (Number.isInteger(a?.miElo)) r.miElo = limita(a.miElo);
-  if (e && typeof e === 'object') r.elige = { ...(Number.isInteger(e.elo) && { elo: redondea(e.elo) }), ...(['w', 'azar', 'b'].includes(e.color) && { color: e.color }), ...(['maia', 'mesa', 'lejos'].includes(e.modo) && { modo: e.modo }), rival: corto(e.rival, 20), yo: corto(e.yo, 20) };
+  if (e && typeof e === 'object') r.elige = { ...(Number.isInteger(e.elo) && { elo: redondea(e.elo) }), ...(['w', 'azar', 'b'].includes(e.color) && { color: e.color }), ...(['maia', 'mesa', 'lejos'].includes(e.modo) && { modo: e.modo }), rival: corto(e.rival, 20), yo: corto(e.yo, 20), ...(ids(e.aperturas).length && { aperturas: ids(e.aperturas) }) };
   return r;
 }
 // Devuelve { partidas, ajustes, malas } (malas: cuántas no se han podido leer) o { error }.
@@ -48,7 +59,7 @@ export function desempaqueta(texto) {
   return { partidas: buenas, ajustes: ajustes(o.ajustes), malas: ps.length - buenas.length };
 }
 // De la copia solo entra lo que falta o lo que está más avanzado (acabada, más jugadas, analizada). Lo que ya hay nunca se pierde.
-const avance = p => [+(p.resultado !== '*'), p.sans.length, +!!p.analisis];
+const avance = p => [+(p.resultado !== '*' || !!p.dejada), p.sans.length, +!!p.analisis, (p.fallos ?? []).filter(f => f.ok).length];
 export function faltan(mias, suyas) {
   const hay = new Map(mias.map(p => [p.id, p])), entran = [];
   for (let s of suyas) {
