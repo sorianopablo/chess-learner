@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { separa, comprueba, aPartida, misma, miColor, porQueNo } from '../js/pgn.js';
+import { separa, comprueba, aPartida, misma, miColor, porQueNo, enlaceDe } from '../js/pgn.js';
 import { cuenta, estima } from '../js/nivel.js';
 // Con la forma exacta de cada sitio y nombres inventados.
 const CHESSCOM = `[Event "Live Chess"]
@@ -71,6 +71,7 @@ test('lo que no se puede analizar lo dice', () => {
   assert.match(error('[Variant "Chess960"]\n\n1. e4 e5'), /Chess960/); assert.match(error('[SetUp "1"]\n[FEN "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"]\n\n1. e4'), /posición especial/); assert.match(error('1. e4 e5 2. Nf3 Qxh2'), /jugada 2 de las negras: «Qxh2»/); assert.match(error('1. e4 -- 2. d4'), /jugada 1 de las negras/); assert.match(error('Nf3 Nf6 Ng1 Ng8 '.repeat(200)), /demasiado larga/);
   assert.equal(error('[FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"]\n\n1. e4'), undefined);
   for (const t of ['', 'hola, ¿qué tal?', 'https://www.chess.com/game/live/123456', 'https://lichess.org/abcd1234', '[White "a"]\n[Black "b"]', '{', '((((', '<script>alert(1)</script>', 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1']) assert.equal(separa(t).length, 0, t);
+  for (const [t, s] of [['https://www.chess.com/game/live/123456', 'Chess.com'], ['Mira esta partida: ana_9 vs beto272 - https://www.chess.com/live/game/123?a=e4', 'Chess.com'], ['https://lichess.org/abcd1234/black', 'Lichess'], ['chess.com', ''], ['https://otra.org/x', '']]) { assert.equal(separa(t).length, 0, t); assert.equal(enlaceDe(t), s); if (s) assert.match(porQueNo(t), new RegExp(`el enlace de ${s}`)); }
   assert.match(porQueNo(' '), /nada que leer/); assert.match(porQueNo('https://lichess.org/abcd1234'), /enlace/); assert.match(porQueNo('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'), /FEN/); assert.match(porQueNo('hola'), /PGN/);
 });
 test('fechas: sin hora se queda en su día; las raras o futuras no rompen nada', () => {

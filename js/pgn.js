@@ -69,8 +69,10 @@ export function miColor(p, partidas) {
   const veces = n => (n ? partidas.filter(x => x.tipo === 'pgn' && x.yo.toLowerCase() === n.toLowerCase()).length : 0), w = veces(p.nombres.w), b = veces(p.nombres.b);
   return w === b ? null : w > b ? 'w' : 'b';
 }
+// ¿Es el enlace de una partida de fuera, solo o dentro del mensaje que manda la app? Da el sitio, o ''.
+export const enlaceDe = texto => /\bchess\.com\/\S/i.test(texto) ? 'Chess.com' : /\blichess\.org\/\S/i.test(texto) ? 'Lichess' : '';
 // Qué decir cuando en el texto no hay ninguna partida.
 export function porQueNo(texto) {
-  const t = String(texto).trim();
-  return !t ? 'No hay nada que leer' : /^https?:\/\/\S+$/.test(t) ? 'Eso es un enlace. Hace falta el PGN: el texto con todas las jugadas' : /^([1-8pnbrqk]+\/){7}[1-8pnbrqk]+( |$)/i.test(t) ? 'Eso es una sola posición (FEN). Hace falta el PGN: el texto con todas las jugadas' : 'Ahí no hay ninguna partida en formato PGN';
+  const t = String(texto).trim(), sitio = enlaceDe(t);
+  return !t ? 'No hay nada que leer' : sitio ? `Eso es el enlace de ${sitio}, no la partida. Aquí abajo tienes cómo copiar el PGN` : /^https?:\/\/\S+$/.test(t) ? 'Eso es un enlace. Hace falta el PGN: el texto con todas las jugadas' : /^([1-8pnbrqk]+\/){7}[1-8pnbrqk]+( |$)/i.test(t) ? 'Eso es una sola posición (FEN). Hace falta el PGN: el texto con todas las jugadas' : 'Ahí no hay ninguna partida en formato PGN';
 }

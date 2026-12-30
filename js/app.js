@@ -9,7 +9,7 @@ import { NIVELES, MINIMO, nivelDe, redondea, estima } from './nivel.js';
 import { motivoPara, codifica, descifra } from './compartir.js';
 import { finDe, pendiente } from './lejos.js';
 import { empaqueta, desempaqueta, faltan } from './copia.js';
-import { separa, comprueba, aPartida, misma, miColor, porQueNo } from './pgn.js';
+import { separa, comprueba, aPartida, misma, miColor, porQueNo, enlaceDe } from './pgn.js';
 
 const $ = s => document.querySelector(s), panel = $('#panel');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -247,8 +247,8 @@ async function partidas() {
   L.innerHTML = `<div class="tit"><h1>Tus partidas</h1><span class="suave"></span></div><button class="op" id="importar"><b>Importar partida</b><span>Chess.com, Lichess</span></button>${hay.length > 1 ? `<div class="filtro" role="group" aria-label="Qué partidas ver">${[['', 'Todas'], ...hay].map(([c, t]) => `<button data-grupo="${c}"><b>${t}</b></button>`).join('')}</div>` : ''}${ps.length ? '<div class="rotulo" aria-hidden="true"><span>Puntos</span><span>Rival</span><span>Precisión</span></div>' : '<p>Aún no hay ninguna. Cuando juegues, se guardarán aquí solas.</p>'}
     <div class="copia"><p class="suave">Tus partidas solo están en este dispositivo. Guarda una copia antes de borrar la app o cambiar de móvil.</p><div class="enlaces"><button id="copia" ${ps.length ? '' : 'disabled'}>Guardar copia</button><button id="recupera" aria-label="Recuperar copia">Recuperar</button><button id="pega" aria-label="Pegar enlace de partida">Pegar enlace</button></div></div>
     <div class="base">${seguir('nueva', 'Nueva partida')}</div>`;
-  $('#importar').onclick = importar; $('#nueva').onclick = () => nueva(); $('#copia').onclick = () => copia(ps); $('#recupera').onclick = recupera;
-  $('#pega').onclick = async () => { let t; try { t = await navigator.clipboard.readText(); } catch { return avisa('El navegador no deja pegar aquí'); } const no = await llega(t); if (no) avisa(separa(t).length ? no : 'Lo que has copiado no es un enlace de partida'); };
+  $('#importar').onclick = () => importar(); $('#nueva').onclick = () => nueva(); $('#copia').onclick = () => copia(ps); $('#recupera').onclick = recupera;
+  $('#pega').onclick = async () => { let t; try { t = await navigator.clipboard.readText(); } catch { return avisa('El navegador no deja pegar aquí'); } const no = await llega(t); if (no) enlaceDe(t) && !separa(t).length ? importar(t) : avisa(separa(t).length ? no : 'Lo que has copiado no es un enlace de partida'); };
   const lista = []; for (const p of ps) {
     const amedias = viva(p), t = amedias ? 'A medias' : titulo(p), k = glifo(p), d = document.createElement('div'); d.className = 'partida'; lista.push([p, d]);
     const prec = p.analisis?.precision?.[p.color];
@@ -299,18 +299,28 @@ function vestibulo(titulo, html, fen = new Chess().fen(), lado = 'w', nombres) {
   P = null; pantalla('importar', true); tab.pinta({ fen, vista: lado }); for (const [z, c] of [['#arriba', otro(lado)], ['#abajo', lado]]) $(z).innerHTML = nombres ? `<b>${esc(nombres[c])}</b>` : '';
   panel.innerHTML = portada(titulo) + html;
 }
-function importar() {
-  vestibulo('Importar partida', `<p>Abre la partida en Chess.com o Lichess, busca «Compartir» o «Exportar» y copia el PGN: un texto con todas las jugadas.</p>
-    <label class="campo"><span>Pégalo aquí o usa el botón de abajo</span><textarea id="texto" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></label>
+// Cómo se copia en la app de cada sitio. Va plegado: quien ya lo sabe no lo necesita, y se abre solo al pegar un enlace por error.
+const LUPA = dibujo('<circle cx="10.5" cy="10.5" r="6.5" fill="none"/><path d="M15.5 15.5L21 21"/>'), LISTA = dibujo('<path d="M4 6h.01M4 12h.01M4 18h.01M9 6h11M9 12h11M9 18h11"/>');
+const COMO = [
+  ['Chess.com', [`En la partida, toca arriba la <span>lupa ${LUPA}.</span>`, 'Abre el menú y toca «Compartir».', 'Toca «Copiar PGN».'], 'Al acabar la partida también sale «Compartir partida», pero eso da un enlace y no sirve.'],
+  ['Lichess', [`En la partida, toca abajo la <span>lista ${LISTA}.</span>`, 'Toca «Compartir y exportar».', 'Toca «Compartir PGN» y cópialo.'], '«Compartir enlace de la partida» no sirve.'],
+];
+function importar(texto) { // texto: lo que ya se ha intentado pegar en la lista
+  vestibulo('Importar partida', `<p>Copia el PGN de tu partida, un texto con todas las jugadas, y toca «Pegar partida».</p>
+    <label class="campo"><span>O pégalo aquí a mano</span><textarea id="texto" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></label>
     <p class="mal" id="pero" role="alert" hidden></p>
+    ${COMO.map(([sitio, pasos, ojo]) => `<details data-sitio="${sitio}"><summary>Cómo copiarlo en ${sitio}${ICO.sig}</summary><ol>${pasos.map(x => `<li>${x}</li>`).join('')}</ol><p class="suave">${ojo}</p></details>`).join('')}
     <div class="enlaces"><button id="archivopgn">Abrir un archivo PGN</button></div>
     <p class="suave">Se analiza en tu dispositivo y se guarda con tus partidas. No cuenta para tu nivel.</p>
     <div class="base">${seguir('lee', 'Pegar partida')}</div>`);
   const T = $('#texto'), rotulo = () => { $('#lee').firstChild.data = T.value.trim() ? 'Leer partida' : 'Pegar partida'; $('#pero').hidden = true; };
-  const prueba = async t => { const no = await llega(t); if (no && $('#pero')) { $('#pero').textContent = no + '.'; $('#pero').hidden = false; } };
+  const prueba = async t => { const no = await llega(t); if (!no || !$('#pero')) return; const s = !separa(t).length && enlaceDe(t); if (s) { T.value = ''; rotulo(); } // el enlace no se queda en medio al volver con el PGN
+    $('#pero').textContent = no + '.'; $('#pero').hidden = false; if (s) panel.querySelector(`[data-sitio="${s}"]`).open = true; };
+  panel.querySelectorAll('details').forEach(d => d.ontoggle = () => d.open && d.scrollIntoView({ block: 'nearest' })); // en pantallas bajas, que los pasos no queden tras el botón
   T.oninput = e => { rotulo(); if (e.inputType === 'insertFromPaste') prueba(T.value); };
   $('#lee').onclick = async () => { if (T.value.trim()) return prueba(T.value); let t; try { t = await navigator.clipboard.readText(); } catch { T.focus(); return avisa('El navegador no deja pegar con el botón: pégalo en el recuadro'); } prueba(t); };
   $('#archivopgn').onclick = () => archivo('', async f => f.size > 5e6 ? avisa('Ese archivo es demasiado grande') : prueba(await f.text())); // sin tipos: el iPhone no conoce .pgn y no dejaría elegirlo
+  if (texto) prueba(texto);
 }
 // Lo pegado o abierto: un enlace de la app o partidas en PGN. Devuelve por qué no vale, o '' si ya está en la pantalla siguiente.
 async function llega(texto) {
