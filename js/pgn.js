@@ -71,6 +71,8 @@ export function miColor(p, partidas) {
 }
 // ¿Es el enlace de una partida de fuera, solo o dentro del mensaje que manda la app? Da el sitio, o ''.
 export const enlaceDe = texto => /\bchess\.com\/\S/i.test(texto) ? 'Chess.com' : /\blichess\.org\/\S/i.test(texto) ? 'Lichess' : '';
+// Dónde se está usando la app, para enseñar los pasos que tocan. El iPad se presenta como un Mac, pero con pantalla táctil.
+export const aparato = (ua, dedos = 0) => /android/i.test(ua) ? 'Android' : /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && dedos > 1) ? 'iPhone' : 'Ordenador';
 // Qué decir cuando en el texto no hay ninguna partida.
 export function porQueNo(texto) {
   const t = String(texto).trim(), sitio = enlaceDe(t);

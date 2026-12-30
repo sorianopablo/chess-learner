@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { separa, comprueba, aPartida, misma, miColor, porQueNo, enlaceDe } from '../js/pgn.js';
+import { separa, comprueba, aPartida, misma, miColor, porQueNo, enlaceDe, aparato } from '../js/pgn.js';
 import { cuenta, estima } from '../js/nivel.js';
 // Con la forma exacta de cada sitio y nombres inventados.
 const CHESSCOM = `[Event "Live Chess"]
@@ -81,6 +81,11 @@ test('fechas: sin hora se queda en su día; las raras o futuras no rompen nada',
 test('reconoce la repetida y recuerda quién eres', () => {
   const a = aPartida(una(CHESSCOM), 'w'), b = aPartida(una(CHESSCOM), 'b'), c = aPartida(una(LICHESS), 'b'); assert.ok(misma(a, b)); assert.ok(!misma(a, c)); assert.ok(!misma(a, { ...a, tipo: 'mesa' }));
   const [p] = separa(CHESSCOM); assert.equal(miColor(p, []), null); assert.equal(miColor(p, [a]), 'w'); assert.equal(miColor(p, [b]), 'b'); assert.equal(miColor(p, [{ ...c, yo: 'ANA_Ejemplo' }]), 'w'); assert.equal(miColor(separa('1. e4')[0], [{ ...a, yo: '' }]), null);
+});
+test('sabe dónde se usa, también en un iPad que se presenta como Mac', () => {
+  const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+  assert.equal(aparato('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15', 5), 'iPhone'); assert.equal(aparato(MAC, 5), 'iPhone'); assert.equal(aparato(MAC, 0), 'Ordenador');
+  assert.equal(aparato('Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36', 5), 'Android'); assert.equal(aparato('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0', 10), 'Ordenador'); assert.equal(aparato('Mozilla/5.0 (X11; Linux x86_64)', 0), 'Ordenador');
 });
 test('no cuenta para el nivel', () => {
   const p = aPartida(una(CHESSCOM), 'w'); assert.equal(cuenta(p), false); assert.deepEqual(estima(Array.from({ length: 40 }, (_, i) => ({ ...p, id: i + 1 })), 1200), { elo: 1200, n: 0, calculado: false });

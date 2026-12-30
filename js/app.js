@@ -9,7 +9,7 @@ import { NIVELES, MINIMO, nivelDe, redondea, estima } from './nivel.js';
 import { motivoPara, codifica, descifra } from './compartir.js';
 import { finDe, pendiente } from './lejos.js';
 import { empaqueta, desempaqueta, faltan } from './copia.js';
-import { separa, comprueba, aPartida, misma, miColor, porQueNo, enlaceDe } from './pgn.js';
+import { separa, comprueba, aPartida, misma, miColor, porQueNo, enlaceDe, aparato } from './pgn.js';
 
 const $ = s => document.querySelector(s), panel = $('#panel');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -299,24 +299,35 @@ function vestibulo(titulo, html, fen = new Chess().fen(), lado = 'w', nombres) {
   P = null; pantalla('importar', true); tab.pinta({ fen, vista: lado }); for (const [z, c] of [['#arriba', otro(lado)], ['#abajo', lado]]) $(z).innerHTML = nombres ? `<b>${esc(nombres[c])}</b>` : '';
   panel.innerHTML = portada(titulo) + html;
 }
-// Cómo se copia en la app de cada sitio. Va plegado: quien ya lo sabe no lo necesita, y se abre solo al pegar un enlace por error.
+// Cómo se copia en cada sitio, según dónde se juegue. Va plegado: quien ya lo sabe no lo necesita, y se abre solo al pegar un enlace por error.
 const LUPA = dibujo('<circle cx="10.5" cy="10.5" r="6.5" fill="none"/><path d="M15.5 15.5L21 21"/>'), LISTA = dibujo('<path d="M4 6h.01M4 12h.01M4 18h.01M9 6h11M9 12h11M9 18h11"/>');
-const COMO = [
-  ['Chess.com', [`En la partida, toca arriba la <span>lupa ${LUPA}.</span>`, 'Abre el menú y toca «Compartir».', 'Toca «Copiar PGN».'], 'Al acabar la partida también sale «Compartir partida», pero eso da un enlace y no sirve.'],
-  ['Lichess', [`En la partida, toca abajo la <span>lista ${LISTA}.</span>`, 'Toca «Compartir y exportar».', 'Toca «Compartir PGN» y cópialo.'], '«Compartir enlace de la partida» no sirve.'],
-];
+const BAJADO = 'Si lo descargas, ábrelo con «Abrir un archivo PGN», aquí abajo.', COMO = {
+  'Chess.com': {
+    iPhone: [[`En la partida, toca arriba la <span>lupa ${LUPA}.</span>`, 'Toca abajo «Opciones» y luego «Compartir».', 'Toca «Copiar PGN».'], 'Al acabar la partida también sale «Compartir partida», pero eso da un enlace y no sirve.'],
+    Android: [['En la partida, toca abajo «Más».', 'Toca «Exportar PGN».', 'Toca «Copiar».'], '«Compartir partida» da un enlace y no sirve.'],
+    Ordenador: [['En la partida, abre «Análisis».', 'Abajo, pulsa «Compartir».', 'Elige «PGN» y cópialo o descárgalo.'], BAJADO],
+  },
+  Lichess: {
+    Móvil: [[`En la partida, toca abajo la <span>lista ${LISTA}.</span>`, 'Toca «Compartir y exportar».', 'Toca «Compartir PGN» y cópialo.'], '«Compartir enlace de la partida» no sirve.'],
+    Ordenador: [['En la partida, abre el «Tablero de análisis».', 'Bajo el tablero, pulsa «Compartir y exportar».', 'Junto a «PGN», cópialo o descárgalo.'], BAJADO],
+  },
+};
+const ayuda = (sitio, casos) => `<details data-sitio="${sitio}"><summary>Cómo copiarlo en ${sitio}${ICO.sig}</summary><div class="filtro" role="group" aria-label="Dónde está la partida">${Object.keys(casos).map(c => `<button data-en="${c}"><b>${c}</b></button>`).join('')}</div>${Object.entries(casos).map(([c, [pasos, ojo]]) => `<div data-pasos="${c}"><ol>${pasos.map(x => `<li>${x}</li>`).join('')}</ol><p class="suave">${ojo}</p></div>`).join('')}</details>`;
 function importar(texto) { // texto: lo que ya se ha intentado pegar en la lista
   vestibulo('Importar partida', `<p>Copia el PGN de tu partida, un texto con todas las jugadas, y toca «Pegar partida».</p>
     <label class="campo"><span>O pégalo aquí a mano</span><textarea id="texto" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></label>
     <p class="mal" id="pero" role="alert" hidden></p>
-    ${COMO.map(([sitio, pasos, ojo]) => `<details data-sitio="${sitio}"><summary>Cómo copiarlo en ${sitio}${ICO.sig}</summary><ol>${pasos.map(x => `<li>${x}</li>`).join('')}</ol><p class="suave">${ojo}</p></details>`).join('')}
+    ${Object.entries(COMO).map(x => ayuda(...x)).join('')}
     <div class="enlaces"><button id="archivopgn">Abrir un archivo PGN</button></div>
     <p class="suave">Se analiza en tu dispositivo y se guarda con tus partidas. No cuenta para tu nivel.</p>
     <div class="base">${seguir('lee', 'Pegar partida')}</div>`);
   const T = $('#texto'), rotulo = () => { $('#lee').firstChild.data = T.value.trim() ? 'Leer partida' : 'Pegar partida'; $('#pero').hidden = true; };
   const prueba = async t => { const no = await llega(t); if (!no || !$('#pero')) return; const s = !separa(t).length && enlaceDe(t); if (s) { T.value = ''; rotulo(); } // el enlace no se queda en medio al volver con el PGN
     $('#pero').textContent = no + '.'; $('#pero').hidden = false; if (s) panel.querySelector(`[data-sitio="${s}"]`).open = true; };
-  panel.querySelectorAll('details').forEach(d => d.ontoggle = () => d.open && d.scrollIntoView({ block: 'nearest' })); // en pantallas bajas, que los pasos no queden tras el botón
+  const donde = aparato(navigator.userAgent, navigator.maxTouchPoints); panel.querySelectorAll('details').forEach(d => {
+    const cabe = () => d.open && d.scrollIntoView({ block: 'nearest' }), en = c => { elegido('en', c, d); d.querySelectorAll('[data-pasos]').forEach(x => x.hidden = x.dataset.pasos !== c); }; // en pantallas bajas, que los pasos no queden tras el botón
+    en(donde in COMO[d.dataset.sitio] ? donde : 'Móvil'); d.ontoggle = cabe; d.querySelectorAll('[data-en]').forEach(b => b.onclick = () => { en(b.dataset.en); cabe(); });
+  });
   T.oninput = e => { rotulo(); if (e.inputType === 'insertFromPaste') prueba(T.value); };
   $('#lee').onclick = async () => { if (T.value.trim()) return prueba(T.value); let t; try { t = await navigator.clipboard.readText(); } catch { T.focus(); return avisa('El navegador no deja pegar con el botón: pégalo en el recuadro'); } prueba(t); };
   $('#archivopgn').onclick = () => archivo('', async f => f.size > 5e6 ? avisa('Ese archivo es demasiado grande') : prueba(await f.text())); // sin tipos: el iPhone no conoce .pgn y no dejaría elegirlo
