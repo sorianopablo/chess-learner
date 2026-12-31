@@ -48,7 +48,13 @@ function ajustes(a) {
   const e = a?.elige, r = {};
   if (Number.isInteger(a?.miElo)) r.miElo = limita(a.miElo);
   if (e && typeof e === 'object') r.elige = { ...(Number.isInteger(e.elo) && { elo: redondea(e.elo) }), ...(['w', 'azar', 'b'].includes(e.color) && { color: e.color }), ...(['maia', 'mesa', 'lejos'].includes(e.modo) && { modo: e.modo }), rival: corto(e.rival, 20), yo: corto(e.yo, 20), ...(ids(e.aperturas).length && { aperturas: ids(e.aperturas) }) };
+  const l = {}; for (const [id, x] of Object.entries(a?.lineas ?? {})) if (APERTURA.test(id) && x && typeof x === 'object') { const v = Object.entries(x).filter(([k, d]) => k.length < 300 && k.split(' ').every(s => !s || SAN.test(s)) && Number.isInteger(d?.n) && d.n > 0 && d.n < 1000 && entero(d.t)).slice(0, 200).map(([k, d]) => [k, { n: d.n, t: d.t }]); if (v.length) l[id] = Object.fromEntries(v); }
+  if (Object.keys(l).length) r.lineas = l;
   return r;
+}
+// Lo aprendido en dos sitios se junta: de cada línea queda lo más sabido.
+export function masSabidas(mias, suyas) {
+  const r = structuredClone(mias ?? {}); for (const id in suyas) for (const k in suyas[id]) { const a = r[id]?.[k], b = suyas[id][k]; if (!a || b.n > a.n || (b.n === a.n && b.t > a.t)) (r[id] ??= {})[k] = { ...b }; } return r;
 }
 // Devuelve { partidas, ajustes, malas } (malas: cuántas no se han podido leer) o { error }.
 export function desempaqueta(texto) {

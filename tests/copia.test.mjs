@@ -1,17 +1,22 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { empaqueta, desempaqueta, faltan } from '../js/copia.js';
+import { empaqueta, desempaqueta, faltan, masSabidas } from '../js/copia.js';
 const e = (cp, pv) => ({ d: 20, cp, pv, w2: .4 }), llave = 'abcdefghijklmnopqrstuv';
 const maia = { id: 1, v: 1, elo: 1200, color: 'w', sans: ['e4', 'e5'], resultado: '1-0', motivo: 'Jaque mate', deshechas: 2, analisis: { v: 1, evals: [e(20, ['e2e4']), { mate: -3, d: 9, pv: ['e7e5'], unica: true }, { fin: 'tablas', pv: [] }], precision: { w: 91.5, b: null } } };
 const mesa = { id: 2, v: 1, tipo: 'mesa', rival: 'Papá ♟', yo: '', color: 'b', sans: ['d4'], resultado: '*', motivo: '' };
 const lejos = { id: 3, v: 1, tipo: 'lejos', rival: '', yo: 'Ana', color: 'w', sans: [], resultado: '*', motivo: '', sala: { id: llave, clave: llave, v: 1, n: 0, lista: false, tablas: null, siguiente: null } };
 const pgn = { id: 4, v: 1, tipo: 'pgn', rival: 'Beto_de_Chess.com_25_letra', yo: 'ana', color: 'b', sans: ['e4', 'e5'], resultado: '0-1', motivo: 'Se te acabó el tiempo', origen: 'Chess.com', eloRival: 1500, eloYo: 1490 };
 const aprende = { id: 5, v: 1, tipo: 'aprende', elo: 1200, apertura: 'vienna', juego: ['vienna', 'caro-kann'], dejada: true, fallos: [{ tras: 'e4 e5', jugada: 'Nf3', buena: 'Nc3', ok: 1700000000000 }, { tras: '', jugada: null, buena: 'e4' }], color: 'w', sans: ['e4', 'e5', 'Nc3'], resultado: '*', motivo: '' };
-const ajustes = { miElo: 1300, elige: { elo: 1300, color: 'azar', modo: 'mesa', rival: 'Papá', yo: 'Ana', aperturas: ['vienna'] } };
+const ajustes = { miElo: 1300, elige: { elo: 1300, color: 'azar', modo: 'mesa', rival: 'Papá', yo: 'Ana', aperturas: ['vienna'] }, lineas: { vienna: { '': { n: 2, t: 1700000000000 }, 'e4 e5 Nc3 Nf6': { n: 1, t: 1700000000000 } } } };
 const una = p => desempaqueta(empaqueta([p], {})).partidas[0], con = (p, x) => una({ ...structuredClone(p), ...x });
 
 test('ida y vuelta: partidas de todos los tipos y ajustes quedan iguales', () => {
   assert.deepEqual(desempaqueta(empaqueta([maia, mesa, lejos, pgn, aprende], ajustes)), { partidas: [maia, mesa, lejos, pgn, aprende], ajustes, malas: 0 });
   assert.deepEqual(desempaqueta(empaqueta([], { miElo: null, elige: { elo: 1000, color: 'azar' } })), { partidas: [], ajustes: { elige: { elo: 1000, color: 'azar', rival: '', yo: '' } }, malas: 0 });
+});
+test('las líneas aprendidas: solo pasa lo que tiene sentido, y al juntar dos copias queda lo más avanzado', () => {
+  const lineas = x => desempaqueta(empaqueta([], { lineas: x })).ajustes.lineas; assert.deepEqual(lineas({ vienna: { '': { n: 1, t: 5, otra: 'x' } } }), { vienna: { '': { n: 1, t: 5 } } });
+  for (const mala of [null, 'x', [], { vienna: 'x' }, { vienna: { '': { n: -1, t: 5 } } }, { vienna: { '': { n: 'x', t: 5 } } }, { vienna: { '<b>': { n: 1, t: 5 } } }]) { const r = lineas(mala); assert.equal(Object.values(r ?? {}).flatMap(y => Object.keys(y)).length, 0, JSON.stringify(mala)); }
+  const a = { vienna: { '': { n: 1, t: 50 }, e4: { n: 3, t: 10 } } }, b = { vienna: { '': { n: 2, t: 20 } }, 'caro-kann': { '': { n: 1, t: 1 } } }; assert.deepEqual(masSabidas(a, b), { vienna: { '': { n: 2, t: 20 }, e4: { n: 3, t: 10 } }, 'caro-kann': { '': { n: 1, t: 1 } } }); assert.deepEqual(masSabidas(undefined, b), b); assert.deepEqual(masSabidas(a, undefined), a);
 });
 test('no acepta archivos ajenos ni de versiones más nuevas', () => {
   for (const t of ['', 'hola', 'null', '[]', '{}', '{"app":"otra","partidas":[]}', '{"app":"chess-learner"}']) assert.match(desempaqueta(t).error, /no es una copia/);

@@ -1,17 +1,17 @@
 # Chess Learner
 
-App web para aprender ajedrez: juegas contra un rival de nivel humano ajustable y luego revisas la partida, con cada jugada etiquetada y explicada en español. En «Aprender» entrenas aperturas en partidas: el rival va a la que toca y te corrige en el momento. También puedes importar y revisar las que has jugado en Chess.com o Lichess. Todo corre en tu dispositivo, salvo las partidas entre dos móviles, que usan un pequeño servicio.
+App web para aprender ajedrez: juegas contra un rival de nivel humano ajustable y luego revisas la partida, con cada jugada etiquetada y explicada en español. En «Aperturas» ves la idea de cada una con el tablero delante, practicas sus líneas una a una hasta que salen de memoria y las pones a prueba en partidas: el rival va a la que toca, cada jugada se valora en el momento y nada avanza hasta que tú quieras. También puedes importar y revisar las que has jugado en Chess.com o Lichess. Todo corre en tu dispositivo, salvo las partidas entre dos móviles, que usan un pequeño servicio.
 
 - Web: https://chess-learner.pages.dev
 - Abrir en local: `./abrir` (con `--movil`, también desde el iPhone en la misma WiFi).
-- Pruebas: `node --test tests/*.test.mjs` y `node tests/navegador.mjs <carpeta> [movil|extras|ahogado|acerca|repaso|nivel|mesa|copia|pgn|aprender]` (usa Chrome). Partida entre dos móviles: `node tests/lejos.mjs <carpeta>`; para jugarla en local, `node tests/servicio.mjs 8377`.
+- Pruebas: `node --test tests/*.test.mjs` y `node tests/navegador.mjs <carpeta> [movil|extras|ahogado|acerca|repaso|nivel|mesa|copia|pgn|aperturas]` (usa Chrome). Partida entre dos móviles: `node tests/lejos.mjs <carpeta>`; para jugarla en local, `node tests/servicio.mjs 8377`.
 
 ## Cómo está hecho
 Sin dependencias ni compilación: HTML, CSS y módulos JS.
 
 | Archivo | Qué hace |
 | --- | --- |
-| `js/app.js` | Pantallas: jugar, aprender, partidas y revisión |
+| `js/app.js` | Pantallas: jugar, aperturas, partidas y revisión |
 | `js/tablero.js` | Tablero |
 | `js/rival.js`, `js/maia-worker.js` | Rival (Maia-3) |
 | `js/motor.js` | Stockfish en paralelo |
@@ -21,8 +21,8 @@ Sin dependencias ni compilación: HTML, CSS y módulos JS.
 | `js/compartir.js` | Partidas entre dos personas y enlaces para enviarlas |
 | `js/lejos.js` | Reglas de la partida entre dos móviles, comunes a la app y al servicio |
 | `functions/api/partida/` | Servicio de esas partidas: Cloudflare Pages Functions con una base D1 enlazada como `DB` |
-| `js/aprender.js` | Entrenar aperturas: qué toca, cómo se lleva al rival y qué se corrige |
-| `js/aperturas/` | Las aperturas: líneas, explicaciones y errores típicos |
+| `js/aprender.js` | Entrenar aperturas: qué toca, cómo se lleva al rival, qué se corrige y qué línea practicar o repasar |
+| `js/aperturas/` | Las aperturas: ideas con flechas, líneas, explicaciones y errores típicos |
 | `js/almacen.js` | Partidas en IndexedDB |
 | `js/copia.js` | Copia de seguridad del historial en un archivo |
 | `js/pgn.js` | Importar partidas de Chess.com, Lichess u otros programas (PGN) |
@@ -34,7 +34,7 @@ Las etiquetas usan los umbrales publicados por chess.com sobre la curva de proba
 
 ## Al cambiar cosas
 - Aspecto: una planilla de torneo. Rayas en vez de tarjetas, los colores están al principio de `css/app.css` y cada uno tiene un uso: amarillo para lo elegido o lo último, rojo solo para corregir fallos y verde para lo bueno.
-- Para añadir una apertura, copia un archivo de `js/aperturas/` (el formato está explicado en `vienna.js`) y súmala a la lista de `js/aprender.js`, a `index.html` y a `sw.js`. Comprueba con un motor lo que recomiendes: las pruebas solo miran que las jugadas sean legales, que no se contradigan y que todas tengan su porqué.
+- Para añadir una apertura, copia un archivo de `js/aperturas/` (el formato está explicado en `vienna.js`) y súmala a la lista de `js/aprender.js`, a `index.html` y a `sw.js`. Escribe en palabras («caballo a f3») y corto, sin notación. Comprueba con un motor lo que recomiendes: las pruebas solo miran que las jugadas sean legales, que no se contradigan y que todas tengan su porqué.
 - Si cambias algo de `vendor/` o las piezas, sube el número de `CACHE` en `sw.js`.
 - Si cambia el formato de las partidas guardadas, sube `VERSION` en `js/almacen.js` y migra las antiguas. Si las partidas tienen un campo nuevo, añádelo también en `js/copia.js`: al recuperar una copia solo pasan los que conoce.
 

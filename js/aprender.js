@@ -1,7 +1,7 @@
 // Aprender aperturas jugando: qué toca en cada posición, cómo se lleva al rival a la apertura y qué se dice de cada jugada. Sin interfaz: se prueba con node.
 import { Chess } from '../vendor/chess.js';
 import { claveLibro, clasifica, MALAS } from './analisis.js';
-import { explica, sanEs } from './explica.js';
+import { explica, enPalabras } from './explica.js';
 import vienna from './aperturas/vienna.js';
 import caroKann from './aperturas/caro-kann.js';
 import indiaDeRey from './aperturas/india-de-rey.js';
@@ -14,14 +14,19 @@ export function lee(texto) {
   const grupos = []; let grupo;
   for (const cruda of texto.split('\n')) {
     const l = cruda.trim(); if (!l) continue;
-    if (l.startsWith('##')) { grupos.push(grupo = { nombre: l.slice(2).trim(), plan: '', lineas: [] }); continue; }
+    if (l.startsWith('##')) { const [nombre, cuando = ''] = l.slice(2).split('|').map(x => x.trim()); grupos.push(grupo = { nombre, cuando, plan: '', lineas: [] }); continue; }
     if (l.startsWith('>')) { grupo.plan = l.slice(1).trim(); continue; }
     const jugadas = []; for (const [, san, clave, porque] of l.matchAll(/([^\s{}!]+)(!?)(?:\s*\{(.*?)\})?/g)) jugadas.push({ san, clave: !!clave, porque });
     grupo.lineas.push(jugadas);
   }
   return grupos;
 }
-const hechas = new Map();
+// Una posición para enseñar: «jugadas | flechas», con las flechas como f1c4.
+function escena(texto) {
+  const [sans, flechas = '', frase = ''] = texto.split('|').map(x => x.trim()), g = new Chess(); for (const s of sans.split(' ').filter(Boolean)) g.move(s);
+  return { fen: g.fen(), ultima: g.history({ verbose: true }).at(-1), flechas: flechas.split(' ').filter(Boolean).map(f => ({ from: f.slice(0, 2), to: f.slice(2, 4), color: VERDE })), texto: frase };
+}
+const VERDE = '#23694b', hechas = new Map();
 export function prepara(a) { // posición → { grupo, toca?, sigue }; toca: lo que juega quien aprende; sigue: qué respuestas del rival están previstas
   if (hechas.has(a.id)) return hechas.get(a.id);
   const pos = new Map(), grupos = lee(a.lineas), ya = new Map([['', new Chess()]]); // ya: cada tramo se juega una sola vez aunque lo compartan muchas líneas
@@ -38,10 +43,15 @@ export function prepara(a) { // posición → { grupo, toca?, sigue }; toca: lo 
   }
   const errores = new Map(); // posición → { jugada: por qué no }
   for (const l of a.errores.split('\n')) { const m = l.match(/^\s*(.*?)\s*✗\s*(\S+)\s*:\s*(.+)$/); if (!m) continue; const g = new Chess(); for (const s of m[1].split(' ')) g.move(s); const k = claveLibro(g.fen()); (errores.get(k) ?? errores.set(k, {}).get(k))[m[2]] = m[3]; }
-  const r = { ...a, pos, grupos, errores }; hechas.set(a.id, r); return r;
+  // Cada línea, con su foto: la posición en la que empieza a ser esa y, con una flecha, lo que toca. clave: las jugadas hasta ahí; con ella se guarda lo aprendido.
+  grupos.forEach((x, k) => {
+    const g = new Chess(), sans = x.lineas[0].map(y => y.san); let i = 0; while (k && pos.get(claveLibro(g.fen())).grupo !== x) g.move(sans[i++]);
+    x.desde = i; x.clave = sans.slice(0, i).join(' '); const m = k ? g.move(sans[i]) : null; x.foto = k ? escena(`${x.clave} | ${m.from}${m.to}`) : escena(sans.join(' '));
+  });
+  const r = { ...a, pos, grupos, errores, foto: escena(a.foto), ideas: a.ideas.trim().split('\n').map(escena) }; hechas.set(a.id, r); return r;
 }
 
-const jugada = (n, san) => `${Math.floor(n / 2) + 1}${n % 2 ? '…' : '.'} ${sanEs(san)}`; // n: cuántas había antes
+const dicha = (fen, san) => enPalabras(new Chess(fen).move(san));
 const porque = (a, toca) => toca.porque || a.porque[toca.san] || '';
 
 // Dónde está la partida respecto a las líneas. jugadas: history({ verbose: true }).
@@ -68,26 +78,32 @@ export function sorteaApertura(ids, anterior, azar = Math.random()) {
 
 // Lo que se sabe de una jugada sin preguntar al motor; null si hay que preguntarle.
 export function juzga(id, jugadas, m) {
-  const s = situacion(id, jugadas), { a, toca } = s, n = jugadas.length;
+  const s = situacion(id, jugadas), { a, toca } = s;
   if (toca?.san === m.san) return { vale: true, plan: true };
   if (toca && a.pos.has(claveLibro(m.after))) return { vale: true, plan: true, orden: true }; // otro orden, la misma posición
   const tipico = a.errores.get(claveLibro(m.before))?.[m.san];
-  if (tipico) return falla(a, toca, n, m, { clase: 'error', frases: [tipico] });
-  if (toca?.clave) return falla(a, toca, n, m, { clase: null, frases: [] });
+  if (tipico) return falla(a, toca, m, { clase: 'error', frases: [tipico] });
+  if (toca?.clave) return falla(a, toca, m, { clase: null, frases: [] });
   return s.vigila ? null : { vale: true };
 }
-function falla(a, toca, n, m, { clase, frases, mejor }) {
-  const buena = toca?.san ?? mejor, texto = toca ? porque(a, toca) : '';
-  return { vale: false, clase, jugada: jugada(n, m.san), frases, buena, esBuena: buena && jugada(n, buena), porque: texto, enLineas: !!toca };
+function falla(a, toca, m, { clase, frases, mejor }) {
+  const buena = toca?.san ?? mejor; return { vale: false, clase, frases, buena, dicha: buena && dicha(m.before, buena), porque: toca ? porque(a, toca) : '', enLineas: !!toca };
 }
 // Lo mismo, con la posición analizada antes y después. Dentro de las líneas se es más estricto: hay una respuesta que aprender.
 export function juzgaCon(id, jugadas, m, antes, despues, libro) {
-  const { a, toca } = situacion(id, jugadas), n = jugadas.length, [c] = clasifica([m], [antes, despues], libro ?? {});
-  if (!(MALAS.has(c.clase) && c.perdida > (toca ? .05 : .1))) return { vale: true, otra: toca ? jugada(n, toca.san) : null, jugada: jugada(n, m.san) };
-  const mejor = c.mejor && new Chess(m.before).move({ from: c.mejor.slice(0, 2), to: c.mejor.slice(2, 4), promotion: c.mejor[4] }).san;
-  const frases = explica({ m, e: antes, sig: despues, clasif: c }).filter(f => !(toca && /^(Mejor era|Con \S+ ganabas) /.test(f))); // en las líneas, la buena es la de las líneas
+  const { a, toca } = situacion(id, jugadas), [c] = clasifica([m], [antes, despues], libro ?? {}), [sin] = clasifica([m], [antes, despues]); // sin: lo buena que es, la conozcan o no los libros
+  const mejor = c.mejor && c.mejor !== m.lan ? new Chess(m.before).move({ from: c.mejor.slice(0, 2), to: c.mejor.slice(2, 4), promotion: c.mejor[4] }) : null;
+  if (!(MALAS.has(c.clase) && c.perdida > (toca ? .05 : .1))) return { vale: true, clase: MALAS.has(sin.clase) ? c.clase : sin.clase, otra: toca ? dicha(m.before, toca.san) : null, mejor: mejor && enPalabras(mejor) };
+  const frases = explica({ m, e: antes, sig: despues, clasif: c }, true).filter(f => !(toca && /^(Mejor|Podías ganar)/.test(f))); // en las líneas, la buena es la de las líneas
   if (!frases.length) frases.push('No pierdes material de inmediato, pero tu posición empeora.');
-  return falla(a, toca, n, m, { clase: c.clase, frases, mejor });
+  return falla(a, toca, m, { clase: c.clase, frases, mejor: mejor?.san });
+}
+// Lo que se dice de una jugada que se da por buena: { clase, titulo, texto }. Sin clase, es la de la apertura.
+const BUENAS = { brillante: 'Entregas material a propósito y la posición lo justifica.', genial: 'Era la única buena: cualquier otra empeoraba bastante tu posición.', mejor: 'Es la que elegiría el motor.', excelente: 'Casi tan buena como la mejor.', buena: 'Correcta, aunque había algo un poco mejor.', teoria: 'Es una jugada conocida.', forzada: 'Era la única jugada posible.' };
+export function elogio(id, jugadas, m, x) {
+  const { a, grupo } = situacion(id, jugadas); if (x.plan) return { titulo: '¡Eso es!', texto: x.orden ? 'En otro orden, pero llegas a la misma posición.' : razon(id, m) || grupo.plan };
+  if (!x.clase) return null;
+  const texto = BUENAS[x.clase] ?? `Se puede jugar, pero había algo mejor${x.mejor ? `: ${x.mejor}` : ''}.`; return { clase: x.clase, texto: x.otra ? `${texto} En tu apertura va ${x.otra}.` : texto, otra: !!x.otra };
 }
 // Lo que queda por hacer: con un montaje fijo, las piezas que siguen en casa; sin él, o ya completo, el plan de la variante.
 function plan(a, grupo, jugadas) {
@@ -95,19 +111,15 @@ function plan(a, grupo, jugadas) {
   const falta = Object.entries(a.montaje ?? {}).filter(([sq]) => encasa(sq)).map(([, x]) => x);
   return falta.length ? `Sigue con el montaje. Te falta: ${falta.join(', ').replace(/, ([^,]+)$/, ' y $1')}.` : grupo.plan;
 }
-// Lo que se le dice a quien juega mientras dura la apertura: { titulo, texto }.
-export function consejo(id, jugadas) {
-  const s = situacion(id, jugadas), { a, grupo } = s, n = jugadas.length, mio = (n % 2 ? 'b' : 'w') === a.color, k = mio ? n - 2 : n - 1; // k: mi última jugada
-  if (!s.vigila && s.ultima < n - 1) return n < HASTA * 2 + 2 ? { titulo: 'Se acabó la apertura', texto: `Desde aquí juegas por tu cuenta. ${grupo.plan}` } : null;
-  if (mio && s.sale && s.ultima >= n - 1) return { titulo: s.sale === 'rival' ? `${jugada(n - 1, jugadas[n - 1].san)} no está en tus líneas` : 'Fin de la línea', texto: plan(a, grupo, jugadas) };
-  if (k >= 0) { const antes = a.pos.get(claveLibro(jugadas[k].before))?.toca; if (antes?.san === jugadas[k].san && porque(a, antes)) return { titulo: jugada(k, antes.san), texto: porque(a, antes), bien: true }; }
-  return k < 0 ? { titulo: a.nombre, texto: a.lema } : { titulo: grupo.nombre, texto: plan(a, grupo, jugadas) };
+// Cuando toca jugar: en qué línea se está y qué se busca.
+export function contexto(id, jugadas) {
+  const { a, grupo, ultima, sale } = situacion(id, jugadas), n = jugadas.length; if (n < 2) return { grupo: '', texto: a.lema };
+  return { grupo: grupo.nombre, texto: (ultima < n - 1 ? '' : sale === 'rival' ? 'No es de las que has preparado. ' : sale === 'fin' ? 'Hasta aquí llega la línea. ' : '') + plan(a, grupo, jugadas) };
 }
 export function razon(id, m) { const a = prepara(apertura(id)), t = a.pos.get(claveLibro(m.before))?.toca; return t?.san === m.san ? porque(a, t) : ''; }
 export function pista(id, jugadas, mejor) { // qué toca, para quien lo pide
-  const { a, toca, grupo } = situacion(id, jugadas), n = jugadas.length;
-  if (toca) return { buena: toca.san, titulo: `Toca ${jugada(n, toca.san)}`, texto: porque(a, toca) || grupo.plan };
-  return mejor ? { buena: mejor, titulo: `Buena: ${jugada(n, mejor)}`, texto: plan(a, grupo, jugadas) } : null;
+  const { a, toca, grupo } = situacion(id, jugadas), fen = jugadas.at(-1)?.after ?? new Chess().fen(), buena = toca?.san ?? mejor;
+  return buena ? { buena, dicha: dicha(fen, buena), texto: toca ? porque(a, toca) || grupo.plan : plan(a, grupo, jugadas) } : null;
 }
 // Al acabar: hasta dónde se siguieron las líneas y quién las dejó.
 export function resumen(id, jugadas) {
@@ -120,4 +132,26 @@ export function pendientes(partidas, max = 5) {
   const l = new Map();
   for (const p of [...partidas].sort((x, y) => y.id - x.id)) for (const f of p.fallos ?? []) { const k = p.apertura + '|' + f.tras, y = l.get(k); if (y) { if (!y.sabida) y.veces++; } else l.set(k, { ...f, p, f, veces: 1, sabida: !!f.ok }); }
   return [...l.values()].filter(x => !x.sabida && apertura(x.p.apertura)).sort((x, y) => y.veces - x.veces).slice(0, max);
+}
+
+// ---------- Practicar las líneas sin partida ----------
+// Lo aprendido se guarda así: { vienna: { 'e4 e5 Nc3 Nf6': { n, t } } }. n: veces seguidas que ha salido de memoria; t: la última. Cuanto mayor es n, más tarda en volver a tocar.
+const DIAS = [1, 3, 7, 16, 35], dato = (hecho, id, x) => hecho?.[id]?.[x.clave], tocaEn = d => d.t + DIAS[Math.min(d.n, DIAS.length) - 1] * 864e5;
+export function progreso(hecho, id, ahora = Date.now()) { // estado de cada línea: nueva, sabida o repaso (se sabe, pero ya toca volver)
+  const estados = prepara(apertura(id)).grupos.map(x => { const d = dato(hecho, id, x); return !d ? 'nueva' : tocaEn(d) > ahora ? 'sabida' : 'repaso'; });
+  return { estados, total: estados.length, sabidas: estados.filter(e => e !== 'nueva').length, repaso: estados.filter(e => e === 'repaso').length };
+}
+// Qué línea conviene ahora: antes que nada, las que toca repasar; después, la primera nueva desde la última que se practicó, que puede haberse quedado a medias. Si no queda nada, null.
+export function siguiente(hecho, ids, ultima, ahora = Date.now()) {
+  const l = ids.flatMap(id => progreso(hecho, id, ahora).estados.map((estado, k) => ({ id, k, estado }))), i = l.findIndex(x => x.id === ultima?.id && x.k === ultima.k), gira = [...l.slice(Math.max(i, 0)), ...l.slice(0, Math.max(i, 0))];
+  const x = gira.find(y => y.estado === 'repaso') ?? gira.find(y => y.estado === 'nueva'); return x ? { id: x.id, k: x.k } : null;
+}
+export function apunta(hecho, id, k, ahora = Date.now()) { // ha salido entera de memoria
+  const x = prepara(apertura(id)).grupos[k], d = dato(hecho, id, x); return { ...hecho, [id]: { ...hecho?.[id], [x.clave]: { n: d && tocaEn(d) > ahora ? d.n : (d?.n ?? 0) + 1, t: ahora } } }; // repetirla el mismo día no la da por más sabida
+}
+// Las jugadas de una línea para practicarla. nueva: aún no se ha enseñado en ninguna ya aprendida, así que se enseña. Al repasar van saliendo sus otras ramas.
+export function leccion(id, k, hecho) {
+  const a = prepara(apertura(id)), vistas = new Set(), fila = (x, n) => x.lineas[n % x.lineas.length], recorre = (l, f) => { const g = new Chess(); return l.map(({ san }) => { const mia = g.turn() === a.color, clave = claveLibro(g.fen()); return f(g.move(san), mia, clave); }); };
+  for (const x of a.grupos) for (let n = (dato(hecho, id, x)?.n ?? 0) - 1; n >= 0; n--) recorre(fila(x, n), (m, mia, c) => mia && vistas.add(c));
+  const l = recorre(fila(a.grupos[k], dato(hecho, id, a.grupos[k])?.n ?? 0), (m, mia, c) => ({ m, mia, nueva: mia && !vistas.has(c) })); while (!l.at(-1).mia) l.pop(); return l;
 }

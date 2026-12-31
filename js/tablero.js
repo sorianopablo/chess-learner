@@ -6,6 +6,17 @@ const lee = fen => {
   fen.split(' ')[0].split('/').forEach((f, i) => { let c = 0; for (const x of f) { if (x > '0' && x < '9') c += +x; else { const b = x === x.toUpperCase(); r['abcdefgh'[c++] + (8 - i)] = (b ? 'w' : 'b') + x.toLowerCase(); } } });
   return r;
 };
+const sitio = (sq, vista) => { const c = sq.charCodeAt(0) - 97, f = 8 - +sq[1]; return vista === 'w' ? [c, f] : [7 - c, 7 - f]; };
+const traza = ({ from, to, color }, vista, g = 1) => { // g: cuánto más gruesa
+  const [a, b] = sitio(from, vista), [c, d] = sitio(to, vista), L = Math.hypot(c - a, d - b), ux = (c - a) / L, uy = (d - b) / L;
+  const x1 = a + .5 + ux * .25, y1 = b + .5 + uy * .25, x2 = c + .5 - ux * .35, y2 = d + .5 - uy * .35, px = -uy, py = ux;
+  return `<g fill="${color}" stroke="${color}" opacity=".85"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${.15 * g}"/><path stroke="none" d="M${x2 + px * .22 * g} ${y2 + py * .22 * g}L${x2 - px * .22 * g} ${y2 - py * .22 * g}L${x2 + ux * .36 * g} ${y2 + uy * .36 * g}Z"/></g>`;
+};
+// Un tablero pequeño y quieto, para enseñar una posición en una lista.
+const OSCURAS = `<path fill="var(--oscura)" d="${Array.from({ length: 32 }, (_, i) => `M${i % 4 * 2 + (i >> 2 & 1 ? 0 : 1)} ${i >> 2}h1v1h-1z`).join('')}"/>`;
+export const miniatura = ({ fen, ultima, flechas = [] }, vista = 'w') => `<svg class="mini" viewBox="0 0 8 8" aria-hidden="true"><rect width="8" height="8" fill="var(--clara)"/>${OSCURAS}${
+  ultima ? [ultima.from, ultima.to].map(q => { const [x, y] = sitio(q, vista); return `<rect x="${x}" y="${y}" width="1" height="1" fill="rgb(246 214 40 / .45)"/>`; }).join('') : ''}${
+  Object.entries(lee(fen)).map(([q, p]) => { const [x, y] = sitio(q, vista); return `<image x="${x}" y="${y}" width="1" height="1" href="${PIEZA(p[0], p[1])}"/>`; }).join('')}${flechas.map(f => traza(f, vista, 1.7)).join('')}</svg>`;
 const div = (clase, padre) => { const d = document.createElement('div'); d.className = clase; padre?.append(d); return d; };
 
 export class Tablero {
@@ -24,7 +35,7 @@ export class Tablero {
     el.addEventListener('pointercancel', () => { this.suelta(); this.trazo = null; this.dibujaFlechas(); });
     el.addEventListener('contextmenu', e => e.preventDefault());
   }
-  xy(sq) { const c = sq.charCodeAt(0) - 97, f = 8 - +sq[1]; return this.vista === 'w' ? [c, f] : [7 - c, 7 - f]; }
+  xy(sq) { return sitio(sq, this.vista); }
   pon(d, sq) { const [x, y] = this.xy(sq); d.style.transform = `translate(${x * 100}%,${y * 100}%)` + this.giro(d); }
   giro(d) { return this.cara && d.dataset.p && d.dataset.p[0] !== this.vista ? ' rotate(180deg)' : ''; } // cara a cara, las piezas de arriba miran a su dueño
   casilla(e) {
@@ -72,11 +83,7 @@ export class Tablero {
   }
   dibujaFlechas() {
     const t = this.trazo, fl = [...this.flechas, ...this.dibujos, ...(t?.to && t.to !== t.from ? [t] : [])].map(f => ({ color: '#b98a1b', ...f }));
-    this.svg.innerHTML = fl.map(({ from, to, color }) => {
-      const [a, b] = this.xy(from), [c, d] = this.xy(to), L = Math.hypot(c - a, d - b), ux = (c - a) / L, uy = (d - b) / L;
-      const x1 = a + .5 + ux * .25, y1 = b + .5 + uy * .25, x2 = c + .5 - ux * .35, y2 = d + .5 - uy * .35, px = -uy, py = ux;
-      return `<g fill="${color}" stroke="${color}" opacity=".85"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width=".15"/><path stroke="none" d="M${x2 + px * .22} ${y2 + py * .22}L${x2 - px * .22} ${y2 - py * .22}L${x2 + ux * .36} ${y2 + uy * .36}Z"/></g>`;
-    }).join('');
+    this.svg.innerHTML = fl.map(f => traza(f, this.vista)).join('');
   }
   dibuja({ from, to }) { // botón derecho soltado
     if (from === to) { if (!this.rojas.delete(from)) this.rojas.add(from); this.resalta(); }
