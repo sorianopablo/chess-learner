@@ -17,7 +17,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const otro = c => (c === 'w' ? 'b' : 'w'), pausa = ms => new Promise(r => setTimeout(r, ms));
 let aviso; const avisa = t => { $('#aviso').textContent = t; $('#aviso').classList.add('ve'); clearTimeout(aviso); aviso = setTimeout(() => $('#aviso').classList.remove('ve'), 3500); };
 const dibujo = d => `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${d}</svg>`;
-const ICO = { ini: dibujo('<path d="M6 5v14"/><path d="M18 6v12l-8-6z"/>'), ant: dibujo('<path d="M16 5.5v13l-9-6.5z"/>'), sig: dibujo('<path d="M8 5.5v13l9-6.5z"/>'), cierra: dibujo('<path d="M6 6L18 18M18 6L6 18"/>'), menos: dibujo('<path d="M3 12H21"/>'), mas: dibujo('<path d="M3 12H21M12 3V21"/>') };
+const ICO = { vuelve: dibujo('<path fill="none" d="M9 5L4 10l5 5M4 10h10.5a4.75 4.75 0 0 1 0 9.5H11"/>'), ini: dibujo('<path d="M6 5v14"/><path d="M18 6v12l-8-6z"/>'), ant: dibujo('<path d="M16 5.5v13l-9-6.5z"/>'), sig: dibujo('<path d="M8 5.5v13l9-6.5z"/>'), cierra: dibujo('<path d="M6 6L18 18M18 6L6 18"/>'), menos: dibujo('<path d="M3 12H21"/>'), mas: dibujo('<path d="M3 12H21M12 3V21"/>') };
 const PASOS = `<button data-n="ini" aria-label="Ir al principio">${ICO.ini}</button><button data-n="-1" aria-label="Jugada anterior">${ICO.ant}</button><button data-n="1" aria-label="Jugada siguiente">${ICO.sig}</button>`;
 const seguir = (id, t, mas = '') => `<button class="pri" id="${id}" ${mas}>${t}${ICO.sig}</button>`; // el botón principal de cada pantalla, abajo del todo
 const portada = t => `<div class="cab"><h1 class="${t.length > 20 ? 'largo' : ''}">${esc(t)}</h1><svg viewBox="34 34 461.6 414" aria-hidden="true"><use href="#caballo"/></svg></div>`;
@@ -46,7 +46,7 @@ const nombreRival = () => persona(P) ? P.rival || 'tu rival' : 'Maia';
 let hilo = 0, toque = () => {}, corte = '', abierta = null; // conexión con el servicio: la vuelta en curso, cómo despertarla, qué avisar y con qué partida
 const mesa = () => P?.tipo === 'mesa';   // dos personas en el mismo móvil, una a cada lado
 let acabando = null, tablas = null;      // en la mesa: quién ha abierto «Acabar» y quién ha ofrecido tablas
-let rev = null;          // revisión abierta: { ms, cl, evals, i, linea, prueba, sabe, vivo, vez }
+let rev = null;          // revisión abierta: { ms, cl, evals, i, linea, prueba, saltos, sabe, vivo, vez }
 const tab = new Tablero($('#tablero'), { destinos: sq => g.moves({ square: sq, verbose: true }), alMover: mueveHumano });
 
 function rey(j) { if (!j.inCheck()) return null; for (const f of j.board()) for (const c of f) if (c?.type === 'k' && c.color === j.turn()) return c.square; }
@@ -734,7 +734,7 @@ async function revisa(p) {
   const { evals } = p.analisis, cl = clasifica(ms, evals, libro);
   p.analisis.precision = precision(ms, cl, evals); bd.guarda(structuredClone(p)).catch(e => avisa('No se ha podido guardar: ' + e.message));
   let ap = ''; for (const m of ms) ap = libro[claveLibro(m.after)] || ap;
-  rev = { ms, cl, evals, i: -1, linea: null, prueba: null, vez: 0, apertura: ap, sabe: new Map(evals.map((e, i) => [ms[i]?.before ?? ms.at(-1).after, { e, nodos: e.fin ? Infinity : FIRME }])) };
+  rev = { ms, cl, evals, i: -1, linea: null, prueba: null, saltos: [], vez: 0, apertura: ap, sabe: new Map(evals.map((e, i) => [ms[i]?.before ?? ms.at(-1).after, { e, nodos: e.fin ? Infinity : FIRME }])) };
   $('#barra').hidden = false; montaRevision(); va(-1);
 }
 async function analiza(ms, j, t) {
@@ -767,8 +767,8 @@ function montaRevision() {
     <div class="notas"><span>${esc(rev.apertura.replace(/^\w+ /, ''))}</span><b>Tú</b><b><span>${esc(nombreRival())}</span></b><span class="total">Precisión</span><b class="total">${num(pr[mio])}</b><b class="total">${num(pr[otro(mio)])}</b>
     ${Object.keys(CLASES).filter(k => k !== 'forzada' && (cuenta(k, 'w') || cuenta(k, 'b'))).map(k => `<div>${CLASES[k].nombre} ${signo(k)}</div><b>${cuenta(k, mio)}</b><b>${cuenta(k, otro(mio))}</b>`).join('')}</div>
     <div class="enlaces">${mesa() ? `<button id="envia">Enviar partida a ${esc(P.rival)}</button>` : ''}<button id="pgn">Copiar partida (PGN)</button></div>`;
-  panel.querySelectorAll('.jugadas button').forEach(b => b.onclick = () => va(+b.dataset.i));
-  panel.querySelector('.grafica').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); va(Math.round((e.clientX - r.left) / r.width * n) - 1); };
+  panel.querySelectorAll('.jugadas button').forEach(b => b.onclick = () => { salto(null); va(+b.dataset.i); });
+  panel.querySelector('.grafica').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); salto(null); va(Math.round((e.clientX - r.left) / r.width * n) - 1); };
   panel.querySelectorAll('[data-n]').forEach(b => b.onclick = () => navega(b.dataset.n));
   if (mesa()) $('#envia').onclick = envia;
   $('#pgn').onclick = async () => { const j = new Chess(), el = persona(P) ? nombreRival() : `Maia ${P.elo}`, yo = P.tipo === 'pgn' && P.yo || 'Yo'; j.setHeader('White', mio === 'w' ? yo : el); j.setHeader('Black', mio === 'b' ? yo : el); j.setHeader('Result', P.resultado); P.sans.forEach(s => j.move(s)); try { await navigator.clipboard.writeText(j.pgn()); avisa('Partida copiada'); } catch { avisa('El navegador no deja copiar aquí'); } };
@@ -777,16 +777,26 @@ function navega(n) {
   if (vista === 'aperturas') return alPaso?.(n);
   if (vista === 'jugar') { if (P?.sans.length && !corrigiendo) mira(n === 'ini' ? -1 : n === 'fin' ? Infinity : (ojo ?? P.sans.length - 1) + +n); return; }
   if (!rev?.ms) return;
-  if (n === 'ini') return va(-1);
+  if (n === 'ini') return rev.saltos.length ? deshazSalto() : va(-1);
   if (n === 'fallo') {
     const es = (c, i) => MALAS.has(c.clase) && rev.ms[i].color === P.color;
     let k = rev.cl.findIndex((c, i) => i > rev.i && es(c, i)); if (k < 0) k = rev.cl.findIndex(es);
-    return k < 0 ? avisa('No has cometido fallos en esta partida') : va(k);
+    if (k < 0) return avisa('No has cometido fallos en esta partida');
+    const { i, linea, prueba } = rev; if (i !== k || linea || prueba) salto({ i, linea, prueba }); return va(k);
   }
   if (rev.prueba) { const k = rev.prueba.k + +n; return k < -1 ? va(rev.i) : k < rev.prueba.ms.length ? ponPrueba(k) : undefined; }
   if (rev.linea) { const k = rev.linea.k + +n; return k < 0 || k >= rev.linea.ms.length ? (n < 0 ? va(rev.i) : undefined) : pintaLinea(k); }
   va(rev.i + +n);
 }
+// «Mi siguiente fallo» está al lado de ▶ y se pulsa sin querer. Tras saltar, el botón de ir al principio devuelve a donde se estaba, línea propia incluida; sin saltos que deshacer, lleva al principio.
+function salto(desde) { // null: se ha elegido otro sitio a propósito y ya no hay a dónde volver
+  if (desde) rev.saltos.push(desde); else rev.saltos = []; pintaSalto();
+}
+function deshazSalto() {
+  const { i, linea, prueba } = rev.saltos.pop(); pintaSalto(); va(i);
+  if (prueba) { rev.prueba = prueba; ponPrueba(prueba.k); } else if (linea) { rev.linea = linea; pintaLinea(linea.k); }
+}
+function pintaSalto() { const b = panel.querySelector('.tira [data-n=ini]'), hay = rev.saltos.length > 0; b.innerHTML = hay ? ICO.vuelve : ICO.ini; b.setAttribute('aria-label', b.title = hay ? 'Volver a donde estabas' : 'Ir al principio'); b.classList.toggle('vuelta', hay); }
 function barra(w, mate) { const t = `Probabilidad de ganar de las blancas: ${Math.round(100 * w)} %${mate ? ' (mate forzado)' : ''}`; $('#barra').style.setProperty('--w', 100 * w + '%'); $('#barra').classList.toggle('girada', P.color === 'b'); $('#barra').title = t; $('#barra').setAttribute('aria-label', t); }
 // Lo que diría quien corrige la planilla: el signo en grande y la explicación al lado.
 const nota = (g, color, html) => `<div class="nota"><div class="glo" aria-hidden="true" ${color && `style="color:${color}"`} ${/^</.test(g) ? '' : `data-g="${g}"`}>${/^</.test(g) ? g : ''}</div><div>${html}</div></div>`;
@@ -815,8 +825,8 @@ function abreLinea(nombre, fen, pv, previa) {
 }
 function pintaLinea(k) {
   const l = rev.linea, m = l.ms[k]; l.k = k; tablero(m.after, { ultima: m }); jugadores(P.color, false, [...l.antes, ...l.ms.slice(0, k + 1)]);
-  $('#ficha').innerHTML = `<div class="nota"><div><h2>${l.nombre}</h2>${enLinea(l)}<p class="suave">Recórrela con las flechas o mueve una pieza para probar otra cosa.</p></div></div><div class="dos"><button id="sigo">Seguir desde aquí con Stockfish${ICO.sig}</button></div><div class="dos"><button id="vuelve">Volver a la partida${ICO.sig}</button></div>`;
-  $('#sigo').onclick = () => abrePrueba(l.antes, l.ms, k); $('#vuelve').onclick = () => va(rev.i); reserva();
+  $('#ficha').innerHTML = `<div class="nota"><div><h2>${l.nombre}</h2>${enLinea(l)}<p class="suave">Recórrela con las flechas o mueve una pieza para probar otra cosa.</p></div></div><div class="dos"><button id="vuelve">Volver a la partida${ICO.sig}</button></div>`;
+  $('#vuelve').onclick = () => va(rev.i); reserva();
 }
 const enLinea = ({ ms, k }) => `<p class="linea">${ms.map((x, i) => i === k ? `<b class="marcado">${sanEs(x.san)}</b>` : i < k ? `<b>${sanEs(x.san)}</b>` : `<span class="suave">${sanEs(x.san)}</span>`).join(' ')}</p>`;
 const insigniaDe = (m, C) => ({ sq: m.to, signo: C.signo, color: C.color }), flechaDe = u => ({ from: u.slice(0, 2), to: u.slice(2, 4), color: '#23694b' });
@@ -831,14 +841,14 @@ function ensaya(m) {
   if (!x && igual(ms[i + 1])) return va(i + 1); // es la de la partida
   abrePrueba(x ? x.antes : ms.slice(0, i + 1), [...(x ? x.ms.slice(0, x.k + 1) : []), v]);
 }
-function abrePrueba(antes, ms, k = ms.length - 1) { rev.linea = null; rev.prueba = { antes, ms }; ponPrueba(k); }
+function abrePrueba(antes, ms) { rev.linea = null; rev.prueba = { antes, ms }; ponPrueba(ms.length - 1); }
 function cierraPrueba() { rev.prueba = null; rev.vez++; rev.vivo?.suelta(); }
 function ponPrueba(k) {
   const p = rev.prueba, { antes, ms } = p, m = ms[k] ?? antes.at(-1); p.k = k;
   tablero(m?.after ?? rev.ms[0].before, { ultima: m }); jugadores(P.color, false, [...antes, ...ms.slice(0, k + 1)]);
-  // Los botones van arriba y no se rehacen: lo de debajo cambia mientras Stockfish piensa.
-  $('#ficha').innerHTML = `<div class="dos"><button id="sigueflecha" disabled>Jugar la flecha${ICO.sig}</button><button id="vuelve">A la partida${ICO.sig}</button></div><div id="veo"></div>`;
-  $('#vuelve').onclick = () => va(rev.i); $('#sigueflecha').onclick = () => { const u = rev.sabe.get(g.fen())?.e.pv[0]; if (u) ensaya({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); };
+  // El botón va arriba y no se rehace: lo de debajo cambia mientras Stockfish piensa.
+  $('#ficha').innerHTML = `<div class="dos"><button id="vuelve">Volver a la partida${ICO.sig}</button></div><div id="veo"></div>`;
+  $('#vuelve').onclick = () => va(rev.i);
   if (g.isGameOver()) rev.sabe.set(g.fen(), { e: { fin: g.isCheckmate() ? 'mate' : 'tablas', pv: [] }, nodos: Infinity });
   pintaPrueba(); piensa();
 }
@@ -858,7 +868,7 @@ function pintaPrueba() {
   const tuya = (e, turno) => Math.round(100 * (mia(turno) ? ganar(e) : 1 - ganar(e)));
   const c = y?.nodos >= FIRME && x?.nodos >= FIRME ? clasifica([m], [x.e, e], libro)[0] : null, C = c && CLASES[c.clase], u = e?.pv[0];
   if (e) { const w = ganar(e); barra(g.turn() === 'w' ? w : 1 - w, e.mate); }
-  tab.anota({ flechas: u ? [flechaDe(u)] : [], insignia: C && insigniaDe(m, C) }); $('#sigueflecha').disabled = !u;
+  tab.anota({ flechas: u ? [flechaDe(u)] : [], insignia: C && insigniaDe(m, C) });
   const j = new Chess(fen), sigue = []; for (const z of e?.pv.slice(0, 5) ?? []) { const q = jugar(j, z); if (!q) break; sigue.push(sanEs(q.san)); }
   const toca = mia(g.turn()), num = m && numero(antes.length + k, m.san), html = `${m ? `<h2>${num}${C ? ` <span style="color:${C.color}">${C.nombre}</span>` : ''}</h2>` : `<h2>${toca ? 'Te toca' : 'Le toca al rival'}</h2><p>Mueve la pieza que quieras.</p>`}
     ${c ? explica({ m, e: x.e, sig: e, clasif: c }, { mia: mia(m.color) }).map(z => `<p>${esc(z)}</p>`).join('') : ''}${ms.length > 1 ? enLinea(rev.prueba) : ''}
