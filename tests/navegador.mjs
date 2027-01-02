@@ -209,7 +209,7 @@ try {
     await base(`(p,a)=>{for(const x of ${JSON.stringify(ps)})p.put(x);a.put({elo:1200,color:'b',modo:'mesa',rival:'Papá',yo:'Ana'},'elige')}`); await cdp('Page.reload'); await pausa(500); await hasta(`document.querySelectorAll('.jugadas button').length===2`, 20); await clic('[data-ir=partidas]'); await hasta(`document.querySelectorAll('.partida').length===3`, 5); await foto('copia-partidas'); const antes = await todo();
     if (await js(`document.documentElement.scrollWidth>innerWidth`)) throw new Error('Se sale de ancho');
     await js(`(()=>{navigator.canShare=()=>true;navigator.share=async d=>{const f=d.files[0];window.copia=[f.name,await f.text()]}})()`); await clic('#copia'); await hasta('!!window.copia', 5); await pausa(50); igual(await dice(), 'Copia hecha: 3 partidas', 'aviso al guardar');
-    const [nombre, texto] = await js('window.copia'), archivo = join(casa, nombre); if (!/^ajedrez-copia-\d{4}-\d\d-\d\d\.json$/.test(nombre)) throw new Error('Nombre: ' + nombre); writeFileSync(archivo, texto);
+    const [nombre, texto] = await js('window.copia'), archivo = join(casa, nombre); if (!/^escaco-copia-\d{4}-\d\d-\d\d\.json$/.test(nombre)) throw new Error('Nombre: ' + nombre); writeFileSync(archivo, texto);
     // Sin compartir (ordenador): se descarga el mismo archivo.
     await js(`(()=>{navigator.canShare=undefined;const c=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){window.baja=[this.download,this.href]}})()`); await clic('#copia'); await pausa(50); igual([(await js('window.baja'))[0], await js(`fetch(window.baja[1]).then(r=>r.json()).then(o=>o.partidas.length)`)], [nombre, 3], 'descarga');
     // App recién instalada: se puede recuperar desde la primera pantalla y no pregunta el nivel.
@@ -218,7 +218,7 @@ try {
     await clic('[data-ir=jugar]'); await hasta(`document.querySelector('#panel h1')?.innerText==='Te toca'`, 5); igual(await js(`document.querySelectorAll('.jugadas button').length`), 2, 'partida a medias');
     // Repetir no duplica; lo que ya está más avanzado se queda; un archivo ajeno no toca nada.
     await base(`p=>{p.delete(${ps[1].id});p.put({...${JSON.stringify(ps[2])},sans:['e4','c5','Nf3','d6']})}`); await clic('[data-ir=partidas]'); await clic('#lista #recupera'); await sube(archivo); igual(await dice(), 'Recuperada 1 partida', 'solo la que falta'); igual((await todo()).p.map(p => p.sans.length), [2, 3, 4], 'lo avanzado se queda');
-    await clic('#lista #recupera'); await sube(archivo); igual(await dice(), 'No había ninguna partida que recuperar', 'repetida'); writeFileSync(archivo, '{"a":1}'); await clic('#lista #recupera'); await sube(archivo); igual(await dice(), 'Ese archivo no es una copia de Chess Learner', 'ajeno'); igual((await todo()).p.length, 3, 'nada cambia');
+    await clic('#lista #recupera'); await sube(archivo); igual(await dice(), 'No había ninguna partida que recuperar', 'repetida'); writeFileSync(archivo, '{"a":1}'); await clic('#lista #recupera'); await sube(archivo); igual(await dice(), 'Ese archivo no es una copia de Escaco', 'ajeno'); igual((await todo()).p.length, 3, 'nada cambia');
     if (errores.length) throw new Error('consola: ' + errores.join()); console.log('COPIA BIEN'); throw 0;
   }
   if (modo === 'pgn') {

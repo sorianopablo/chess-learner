@@ -493,7 +493,7 @@ async function partidas() {
 // La copia es un archivo: en el móvil se elige dónde dejarlo (Archivos, un mensaje…) y en el ordenador va a Descargas.
 async function copia(ps) { // sin esperas antes de compartir: el móvil solo deja hacerlo justo al tocar
   const d = new Date(), dia = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-');
-  const f = new File([empaqueta(ps, { miElo, elige, lineas: hecho }, d)], `ajedrez-copia-${dia}.json`, { type: 'application/json' }), n = ps.length === 1 ? '1 partida' : `${ps.length} partidas`;
+  const f = new File([empaqueta(ps, { miElo, elige, lineas: hecho }, d)], `escaco-copia-${dia}.json`, { type: 'application/json' }), n = ps.length === 1 ? '1 partida' : `${ps.length} partidas`;
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return avisa(`Copia hecha: ${n}`); } catch (e) { if (e.name === 'AbortError') return; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   avisa(`Copia descargada: ${n}`);

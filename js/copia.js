@@ -6,6 +6,7 @@ const FORMATO = 1, ID = /^[\w-]{22}$/, UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
 const APERTURA = /^[a-z][a-z0-9-]{0,29}$/, SAN = /^[KQRBNa-hO][\w=+#-]{1,7}$/, ids = l => (Array.isArray(l) ? l.filter(x => APERTURA.test(x)).slice(0, 50) : []);
 const corto = (x, n) => (typeof x === 'string' ? x.slice(0, n) : ''), entero = x => Number.isSafeInteger(x) && x >= 0;
 
+// «chess-learner» es el nombre antiguo de la app: se queda en las copias y en la base de datos para no perder lo guardado.
 export const empaqueta = (partidas, ajustes, fecha = new Date()) => JSON.stringify({ app: 'chess-learner', formato: FORMATO, fecha: fecha.toISOString(), ajustes, partidas });
 
 // Si el análisis no vale se descarta sin más: la app lo vuelve a hacer al abrir la revisión.
@@ -59,7 +60,7 @@ export function masSabidas(mias, suyas) {
 // Devuelve { partidas, ajustes, malas } (malas: cuántas no se han podido leer) o { error }.
 export function desempaqueta(texto) {
   let o; try { o = JSON.parse(texto); } catch {}
-  if (o?.app !== 'chess-learner' || !Array.isArray(o.partidas)) return { error: 'Ese archivo no es una copia de Chess Learner' };
+  if (o?.app !== 'chess-learner' || !Array.isArray(o.partidas)) return { error: 'Ese archivo no es una copia de Escaco' };
   if (!(o.formato <= FORMATO)) return { error: 'Esa copia es de una versión más nueva. Actualiza la app y vuelve a intentarlo.' };
   const ps = o.partidas.map(partida), buenas = ps.filter(Boolean);
   return { partidas: buenas, ajustes: ajustes(o.ajustes), malas: ps.length - buenas.length };

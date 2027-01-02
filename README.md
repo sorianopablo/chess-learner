@@ -1,6 +1,6 @@
-# Chess Learner
+# Escaco
 
-App web para aprender ajedrez: juegas contra un rival de nivel humano ajustable y luego revisas la partida, con cada jugada etiquetada y explicada en español. En la revisión puedes mover cualquier pieza para probar tu propia línea: Stockfish la valora en vivo y señala con una flecha la mejor respuesta. En «Aperturas» ves la idea de cada una con el tablero delante, practicas sus líneas una a una hasta que salen de memoria y las pones a prueba en partidas: el rival va a la que toca, cada jugada se valora en el momento y nada avanza hasta que tú quieras. También puedes importar y revisar las que has jugado en Chess.com o Lichess. Todo corre en tu dispositivo, salvo las partidas entre dos móviles, que usan un pequeño servicio.
+App web para aprender ajedrez (de «escacs», ajedrez en valenciano): juegas contra un rival de nivel humano ajustable y luego revisas la partida, con cada jugada etiquetada y explicada en español. En la revisión puedes mover cualquier pieza para probar tu propia línea: Stockfish la valora en vivo y señala con una flecha la mejor respuesta. En «Aperturas» ves la idea de cada una con el tablero delante, practicas sus líneas una a una hasta que salen de memoria y las pones a prueba en partidas: el rival va a la que toca, cada jugada se valora en el momento y nada avanza hasta que tú quieras. También puedes importar y revisar las que has jugado en Chess.com o Lichess. Todo corre en tu dispositivo, salvo las partidas entre dos móviles, que usan un pequeño servicio.
 
 - Web: https://chess-learner.pages.dev
 - Abrir en local: `./abrir` (con `--movil`, también desde el iPhone en la misma WiFi).
@@ -36,6 +36,7 @@ Las etiquetas usan los umbrales publicados por chess.com sobre la curva de proba
 - Aspecto: una planilla de torneo. Rayas en vez de tarjetas, los colores están al principio de `css/app.css` y cada uno tiene un uso: amarillo para lo elegido o lo último, rojo solo para corregir fallos y verde para lo bueno.
 - Para añadir una apertura, copia un archivo de `js/aperturas/` (el formato está explicado en `vienna.js`) y súmala a la lista de `js/aprender.js`, a `index.html` y a `sw.js`. Escribe en palabras («caballo a f3») y corto, sin notación. Comprueba con un motor lo que recomiendes: las pruebas solo miran que las jugadas sean legales, que no se contradigan y que todas tengan su porqué.
 - Si cambias algo de `vendor/` o las piezas, sube el número de `CACHE` en `sw.js`.
+- La app se llamaba Chess Learner. La base de datos, las copias, la caché, el repo y la dirección web siguen siendo `chess-learner`: cambiarlos dejaría a la gente sin sus partidas o rompería los enlaces.
 - Si cambia el formato de las partidas guardadas, sube `VERSION` en `js/almacen.js` y migra las antiguas. Si las partidas tienen un campo nuevo, añádelo también en `js/copia.js`: al recuperar una copia solo pasan los que conoce.
 
 ## Componentes de terceros

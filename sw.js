@@ -1,5 +1,5 @@
 // Sin conexión: lo de vendor/ y las piezas sale de la caché; el resto se pide a la red y, si no hay, de la caché.
-const CACHE = 'chess-learner-3';
+const CACHE = 'chess-learner-4';
 const BASE = ['./', 'acerca/', 'LICENSE.txt', 'vendor/chess.LICENSE.txt', 'vendor/stockfish/Copying.txt', 'vendor/maia/LICENSE.txt', 'vendor/maia/NOTICE.txt', 'vendor/archivo/OFL.txt', 'img/piezas/LICENCIA.txt', 'css/app.css', 'vendor/archivo/archivo.woff2', 'manifest.webmanifest', 'js/app.js', 'js/tablero.js', 'js/motor.js', 'js/rival.js', 'js/maia-worker.js', 'js/almacen.js', 'js/analisis.js', 'js/explica.js', 'js/nivel.js', 'js/compartir.js', 'js/lejos.js', 'js/copia.js', 'js/pgn.js', 'js/aprender.js', 'js/aperturas/vienna.js', 'js/aperturas/caro-kann.js', 'js/aperturas/india-de-rey.js',
   'vendor/chess.js', 'vendor/aperturas.json', 'vendor/stockfish/stockfish-19-lite-single.js', 'vendor/stockfish/stockfish-19-lite-single.wasm', 'vendor/maia/maia3.js', 'vendor/maia/maia3-5m.int8.bin',
   'img/icono.svg', ...['w', 'b'].flatMap(c => [...'KQRBNP'].map(p => `img/piezas/${c}${p}.svg`))];
