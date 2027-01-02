@@ -812,8 +812,8 @@ function va(i) {
   F.innerHTML = nota(C.suelto, C.color, `<h2>${numero(i, m.san)} <span style="color:${C.color}">${C.nombre}</span></h2>${explica({ m, e: evals[i], sig: evals[i + 1], clasif: c }, { mia: m.color === P.color }).map(x => `<p>${esc(x)}</p>`).join('')}
     <p class="suave">${m.color === P.color ? 'Tu' : 'Su'} probabilidad de ganar: del ${Math.round(100 * c.antes)}\xa0% al ${Math.round(100 * c.despues)}\xa0%</p>`)
     + (mala ? `<div class="dos"><button id="castigo">Ver qué pasa${ICO.sig}</button>${otra ? `<button id="mejor">Ver la mejor${ICO.sig}</button>` : ''}</div>` : '')
-    + (mia || !g.isGameOver() ? `<div class="dos"><button id="prueba">${mia ? 'Probar otra jugada' : 'Probar una respuesta'}${ICO.sig}</button></div>` : '');
-  if ($('#prueba')) $('#prueba').onclick = () => abrePrueba(ms.slice(0, mia ? i : i + 1), []); // siempre a una posición en la que te toca
+    + (mia ? `<div class="dos"><button id="prueba">Probar otra jugada${ICO.sig}</button></div>` : '');
+  if (mia) $('#prueba').onclick = () => abrePrueba(ms.slice(0, i), []); // justo antes de la jugada; tras una del rival no hace falta: ya te toca y basta con mover
   if (mala) { $('#castigo').onclick = () => abreLinea('Lo que puede pasar', m.after, evals[i + 1].pv, m); if (otra) $('#mejor').onclick = () => abreLinea('La mejor línea', m.before, evals[i].pv); }
   reserva();
 }
