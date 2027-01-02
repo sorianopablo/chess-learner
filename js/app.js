@@ -796,7 +796,7 @@ function deshazSalto() {
   const { i, linea, prueba } = rev.saltos.pop(); pintaSalto(); va(i);
   if (prueba) { rev.prueba = prueba; ponPrueba(prueba.k); } else if (linea) { rev.linea = linea; pintaLinea(linea.k); }
 }
-function pintaSalto() { const b = panel.querySelector('.tira [data-n=ini]'), hay = rev.saltos.length > 0; b.innerHTML = hay ? ICO.vuelve : ICO.ini; b.setAttribute('aria-label', b.title = hay ? 'Volver a donde estabas' : 'Ir al principio'); b.classList.toggle('vuelta', hay); }
+function pintaSalto() { const b = panel.querySelector('.tira [data-n=ini]'), hay = rev.saltos.length > 0; b.innerHTML = hay ? ICO.vuelve : ICO.ini; b.setAttribute('aria-label', b.title = hay ? 'Volver a donde estabas' : 'Ir al principio'); }
 function barra(w, mate) { const t = `Probabilidad de ganar de las blancas: ${Math.round(100 * w)} %${mate ? ' (mate forzado)' : ''}`; $('#barra').style.setProperty('--w', 100 * w + '%'); $('#barra').classList.toggle('girada', P.color === 'b'); $('#barra').title = t; $('#barra').setAttribute('aria-label', t); }
 // Lo que diría quien corrige la planilla: el signo en grande y la explicación al lado.
 const nota = (g, color, html) => `<div class="nota"><div class="glo" aria-hidden="true" ${color && `style="color:${color}"`} ${/^</.test(g) ? '' : `data-g="${g}"`}>${/^</.test(g) ? g : ''}</div><div>${html}</div></div>`;

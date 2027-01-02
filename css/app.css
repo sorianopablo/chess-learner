@@ -96,7 +96,7 @@ details ol { margin: 0; padding: 0 var(--m) 0 calc(var(--m) + 22px); } details l
 
 /* Revisión */
 .revisa, .revisa #panel { overflow-anchor: none; } /* al cambiar la explicación, el navegador no recoloca la página: los botones se quedan donde están */
-.tira { display: flex; border-bottom: var(--trazo); background: var(--fondo); } .tira button { flex: 1 1 0; height: 50px; padding: 0; display: flex; align-items: center; justify-content: center; } .tira button + button { border-left: var(--raya); } .tira .vuelta { background: var(--marca); } .tira .an { flex: 2 1 auto; padding: 0 8px; font-weight: 600; }
+.tira { display: flex; border-bottom: var(--trazo); background: var(--fondo); } .tira button { flex: 1 1 0; height: 50px; padding: 0; display: flex; align-items: center; justify-content: center; } .tira button + button { border-left: var(--raya); } .tira .an { flex: 2 1 auto; padding: 0 8px; font-weight: 600; }
 #ficha { min-height: 150px; } .nota { display: flex; gap: 14px; padding: 18px var(--m) 16px; } .nota > :last-child { min-width: 0; } .nota h2 { margin-bottom: 6px; } .nota p + p { margin-top: 6px; }
 .glo { width: 62px; flex: none; font-size: 66px; line-height: .86; font-weight: 800; font-stretch: 75%; letter-spacing: -.03em; } .glo::before { content: attr(data-g); } .glo svg { height: 54px; max-width: 62px; }
 .linea { font-weight: 500; } .linea b { font-weight: inherit; } .linea .suave { font-size: inherit; } .linea .marcado { margin: 0 -4px; padding: 1px 4px; }
