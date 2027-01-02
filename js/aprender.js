@@ -94,7 +94,7 @@ export function juzgaCon(id, jugadas, m, antes, despues, libro) {
   const { a, toca } = situacion(id, jugadas), [c] = clasifica([m], [antes, despues], libro ?? {}), [sin] = clasifica([m], [antes, despues]); // sin: lo buena que es, la conozcan o no los libros
   const mejor = c.mejor && c.mejor !== m.lan ? new Chess(m.before).move({ from: c.mejor.slice(0, 2), to: c.mejor.slice(2, 4), promotion: c.mejor[4] }) : null;
   if (!(MALAS.has(c.clase) && c.perdida > (toca ? .05 : .1))) return { vale: true, clase: MALAS.has(sin.clase) ? c.clase : sin.clase, otra: toca ? dicha(m.before, toca.san) : null, mejor: mejor && enPalabras(mejor) };
-  const frases = explica({ m, e: antes, sig: despues, clasif: c }, true).filter(f => !(toca && /^(Mejor|Podías ganar)/.test(f))); // en las líneas, la buena es la de las líneas
+  const frases = explica({ m, e: antes, sig: despues, clasif: c }, { palabras: true }).filter(f => !(toca && /^(Mejor|Podías ganar)/.test(f))); // en las líneas, la buena es la de las líneas
   if (!frases.length) frases.push('No pierdes material de inmediato, pero tu posición empeora.');
   return falla(a, toca, m, { clase: c.clase, frases, mejor: mejor?.san });
 }
