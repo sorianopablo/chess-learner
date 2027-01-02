@@ -1,10 +1,10 @@
 # Chess Learner
 
-App web para aprender ajedrez: juegas contra un rival de nivel humano ajustable y luego revisas la partida, con cada jugada etiquetada y explicada en español. En «Aperturas» ves la idea de cada una con el tablero delante, practicas sus líneas una a una hasta que salen de memoria y las pones a prueba en partidas: el rival va a la que toca, cada jugada se valora en el momento y nada avanza hasta que tú quieras. También puedes importar y revisar las que has jugado en Chess.com o Lichess. Todo corre en tu dispositivo, salvo las partidas entre dos móviles, que usan un pequeño servicio.
+App web para aprender ajedrez: juegas contra un rival de nivel humano ajustable y luego revisas la partida, con cada jugada etiquetada y explicada en español. En la revisión puedes mover cualquier pieza para probar tu propia línea: Stockfish la valora en vivo y señala con una flecha la mejor respuesta. En «Aperturas» ves la idea de cada una con el tablero delante, practicas sus líneas una a una hasta que salen de memoria y las pones a prueba en partidas: el rival va a la que toca, cada jugada se valora en el momento y nada avanza hasta que tú quieras. También puedes importar y revisar las que has jugado en Chess.com o Lichess. Todo corre en tu dispositivo, salvo las partidas entre dos móviles, que usan un pequeño servicio.
 
 - Web: https://chess-learner.pages.dev
 - Abrir en local: `./abrir` (con `--movil`, también desde el iPhone en la misma WiFi).
-- Pruebas: `node --test tests/*.test.mjs` y `node tests/navegador.mjs <carpeta> [movil|extras|ahogado|acerca|repaso|nivel|mesa|copia|pgn|aperturas]` (usa Chrome). Partida entre dos móviles: `node tests/lejos.mjs <carpeta>`; para jugarla en local, `node tests/servicio.mjs 8377`.
+- Pruebas: `node --test tests/*.test.mjs` y `node tests/navegador.mjs <carpeta> [movil|extras|ahogado|acerca|repaso|nivel|mesa|copia|pgn|aperturas|prueba]` (usa Chrome). Partida entre dos móviles: `node tests/lejos.mjs <carpeta>`; para jugarla en local, `node tests/servicio.mjs 8377`.
 
 ## Cómo está hecho
 Sin dependencias ni compilación: HTML, CSS y módulos JS.
@@ -14,7 +14,7 @@ Sin dependencias ni compilación: HTML, CSS y módulos JS.
 | `js/app.js` | Pantallas: jugar, aperturas, partidas y revisión |
 | `js/tablero.js` | Tablero |
 | `js/rival.js`, `js/maia-worker.js` | Rival (Maia-3) |
-| `js/motor.js` | Stockfish en paralelo |
+| `js/motor.js` | Stockfish: en paralelo para analizar la partida y en vivo para probar jugadas |
 | `js/analisis.js` | Etiquetas y precisión |
 | `js/explica.js` | Frases en español |
 | `js/nivel.js` | Niveles y Elo estimado de quien juega |

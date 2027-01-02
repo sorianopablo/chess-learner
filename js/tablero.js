@@ -71,6 +71,8 @@ export class Tablero {
     this.promo?.remove(); this.promo = null;
     this.flechas = flechas; this.dibujaFlechas(); this.resalta();
   }
+  // Cambia solo lo que va encima, sin tocar las piezas ni lo que se esté haciendo con ellas (arrastrar, elegir en qué se corona).
+  anota({ flechas = [], insignia }) { this.flechas = flechas; this.estado = { ...this.estado, insignia }; this.dibujaFlechas(); this.resalta(); }
   resalta() {
     this.casillas.querySelectorAll('.marca').forEach(x => x.remove()); this.encima.replaceChildren();
     const m = (sq, c) => { const [x, y] = this.xy(sq); div('marca ' + c, this.casillas.children[y * 8 + x]); };
